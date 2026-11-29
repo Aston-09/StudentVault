@@ -71,6 +71,7 @@ export default function Profile() {
 
   // Copied student ID feedback
   const [copiedId, setCopiedId] = useState(false)
+  const [studentCode, setStudentCode] = useState(previewMode ? '48371926' : '')
 
   // Predefined department suggestions
   const departmentSuggestions = [
@@ -147,6 +148,7 @@ export default function Profile() {
         ])
 
         if (!ignore) {
+          setStudentCode(studentRecord?.student_code || '')
           setProfileData(loadedProfile)
           setInitialProfileData(loadedProfile)
           setPhones(phoneRecords ? phoneRecords.map(p => p.phone) : [])
@@ -229,8 +231,8 @@ export default function Profile() {
 
   // Copy Student ID to clipboard
   const handleCopyId = () => {
-    if (!user?.id) return
-    navigator.clipboard.writeText(user.id)
+    if (!studentCode) return
+    navigator.clipboard.writeText(studentCode)
     setCopiedId(true)
     setTimeout(() => setCopiedId(false), 2000)
   }
@@ -353,7 +355,7 @@ export default function Profile() {
       <section className="panel profile-identity" aria-label="Your profile summary">
         <div className="avatar avatar-large">{initials}</div>
         <div className="profile-name"><h2>{`${profileData.firstName} ${profileData.lastName}`.trim() || 'Student'}</h2><p><Mail size={14} />{profileData.email || user?.email}</p>{profileData.department && <p><GraduationCap size={15} />{profileData.department}</p>}</div>
-        <div className="profile-id"><span>Student ID</span><button className="id-copy" onClick={handleCopyId} title="Copy full student ID"><span>{user?.id ? `${user.id.slice(0, 8)}…${user.id.slice(-4)}` : 'Unavailable'}</span>{copiedId ? <Check size={15} /> : <Copy size={15} />}</button><span>{copiedId ? 'Copied to clipboard' : 'Click to copy'}</span></div>
+        <div className="profile-id"><span>Student ID</span><button className="id-copy" onClick={handleCopyId} disabled={!studentCode} title="Copy Student ID"><span>{studentCode || 'Unavailable'}</span>{copiedId ? <Check size={15} /> : <Copy size={15} />}</button><span>{copiedId ? 'Copied to clipboard' : 'Click to copy'}</span></div>
       </section>
       <div role="tablist" aria-label="Profile settings" className="profile-tabs">
         {[{ id: 'personal', name: 'Personal', icon: User }, { id: 'phones', name: 'Contact', icon: Phone }, { id: 'security', name: 'Security', icon: KeyRound }].map(({ id, name, icon: Icon }) => <button key={id} role="tab" id={`tab-${id}`} aria-selected={activeTab === id} aria-controls={`panel-${id}`} tabIndex={activeTab === id ? 0 : -1} onClick={() => setActiveTab(id)} onKeyDown={e => { const tabs = ['personal', 'phones', 'security']; if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) { e.preventDefault(); const next = e.key === 'Home' ? 0 : e.key === 'End' ? 2 : (tabs.indexOf(id) + (e.key === 'ArrowRight' ? 1 : 2)) % 3; setActiveTab(tabs[next]); document.getElementById(`tab-${tabs[next]}`)?.focus(); } }} className="profile-tab"><Icon size={17} strokeWidth={1.6} />{name}</button>)}

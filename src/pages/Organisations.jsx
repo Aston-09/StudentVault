@@ -34,6 +34,7 @@ export default function Organisations() {
   const [nameDraft, setNameDraft] = useState(null)
   const orgName = nameDraft && nameDraft.orgId === orgId ? nameDraft.value : org?.name || ''
   const [memberEmail, setMemberEmail] = useState('')
+  const [inviteBy, setInviteBy] = useState('email')
   const [memberRole, setMemberRole] = useState('member')
   const [deleteName, setDeleteName] = useState('')
   const [groupTrail, setGroupTrail] = useState(null)
@@ -88,7 +89,7 @@ export default function Organisations() {
     event.preventDefault()
     setBusy(true); setError(''); setNotice('')
     try {
-      await organisationRequest('invite_organisation_member', { org_id: orgId, member_email: memberEmail, member_role: memberRole })
+      await organisationRequest(inviteBy === 'email' ? 'invite_organisation_member' : 'invite_organisation_member_by_id', { org_id: orgId, [inviteBy === 'email' ? 'member_email' : 'member_code']: memberEmail.trim(), member_role: memberRole })
       setMemberEmail(''); setMemberRole('member'); setVersion(v => v + 1); setNotice('Invitation created. They can accept it from Organisations.')
     } catch (e) { setError(e.message) } finally { setBusy(false) }
   }
@@ -120,16 +121,16 @@ export default function Organisations() {
           <div className="organisation-toolbar">
             <VerificationBadge status={org.verification_status} />
             {org.organisation_type && <span className="tag">{formatOrgType(org.organisation_type)}</span>}
-            {org.website_domain && <span className="tag">{org.website_domain}</span>}
+            {['owner', 'administrator'].includes(org.role) && org.website_domain && <span className="tag">{org.website_domain}</span>}
             <span className="tag">Your role: {org.role}</span>
             <Link className="button button-text" to={`/organisations/${orgId}/profile`}>
               <Building2 size={15} />
               Organisation profile
             </Link>
-            <Link className="button button-text" to={`/organisations/${orgId}/verification-status`}>
+            {['owner', 'administrator'].includes(org.role) && <Link className="button button-text" to={`/organisations/${orgId}/verification-status`}>
               <ShieldCheck size={15} />
               Verification status
-            </Link>
+            </Link>}
             {org.role !== 'owner' && <button className="button button-text" disabled={busy} onClick={async () => { if (confirm('Leave this organisation? Its members will no longer have access through this organisation.') && await action('manage_organisation_member', { org_id: orgId, target: user.id, new_role: null })) navigate('/organisations', { replace: true }) }}>Leave organisation</button>}
           </div>
           {['owner', 'administrator'].includes(org.role) && (
@@ -168,7 +169,7 @@ export default function Organisations() {
       {isManage && <section id="organisation-management" className="panel organisation-management" aria-label="Manage organisation">
         <div className="collection-heading"><h2>Manage organisation</h2><span>Invite and organise your people.</span></div>
         {org.role === 'owner' && <form className="organisation-management-form" onSubmit={saveName}><Field label="Organisation name"><input required minLength={2} maxLength={80} value={orgName} onChange={e => setNameDraft({ orgId, value: e.target.value })} /></Field><button className="button button-secondary" disabled={busy || orgName.trim() === org.name}>Save name</button></form>}
-        <form className="organisation-management-form" onSubmit={addMember}><Field label="Invite member by email" hint="They need an existing Student Vault account and must accept before their work is shared."><input type="email" required value={memberEmail} onChange={e => setMemberEmail(e.target.value)} placeholder="student@university.edu" /></Field>{org.role === 'owner' && <Field label="Role"><select value={memberRole} onChange={e => setMemberRole(e.target.value)}><option value="member">Member</option><option value="administrator">Administrator</option></select></Field>}<button className="button button-primary" disabled={busy}><UserPlus size={16} />Invite member</button></form>
+        <form className="organisation-management-form" onSubmit={addMember}><Field label="Find member by"><select value={inviteBy} onChange={e => { setInviteBy(e.target.value); setMemberEmail('') }}><option value="email">Email</option><option value="id">Student ID</option></select></Field><Field label={inviteBy === 'email' ? 'Email address' : '8-digit Student ID'} hint="They need an existing Student Vault account and must accept before their work is shared."><input type={inviteBy === 'email' ? 'email' : 'text'} required inputMode={inviteBy === 'id' ? 'numeric' : undefined} pattern={inviteBy === 'id' ? '[0-9]{8}' : undefined} maxLength={inviteBy === 'id' ? 8 : undefined} value={memberEmail} onChange={e => setMemberEmail(e.target.value)} placeholder={inviteBy === 'email' ? 'student@university.edu' : '12345678'} /></Field>{org.role === 'owner' && <Field label="Role"><select value={memberRole} onChange={e => setMemberRole(e.target.value)}><option value="member">Member</option><option value="administrator">Administrator</option></select></Field>}<button className="button button-primary" disabled={busy}><UserPlus size={16} />Invite member</button></form>
         {invitations.length > 0 && <div className="organisation-pending"><h3>Pending invitations</h3>{invitations.map(invitation => <div className="organisation-pending-row" key={invitation.student_id}><span>{invitation.email}<small>{invitation.role}</small></span><button className="button button-text" disabled={busy} onClick={() => action('cancel_organisation_invitation', { org_id: orgId, target: invitation.student_id })}>Cancel</button></div>)}</div>}
         {org.invite_code && <div className="organisation-invite"><div><strong>Invite code</strong><p>Share this code so students can join themselves.</p></div><code>{org.invite_code}</code><button className="button button-secondary" onClick={async () => { try { await navigator.clipboard.writeText(org.invite_code); setNotice('Invite code copied.') } catch { setError('Copy failed. Your invite code is ' + org.invite_code) } }}><Copy size={16} />Copy</button><button className="button button-text" disabled={busy} onClick={() => { if (confirm('Reset the invite code? The previous code will stop working.')) action('rotate_organisation_invite', { org_id: orgId }) }}>Reset code</button></div>}
         {org.role === 'owner' && <div className="organisation-delete"><div><h3>Delete organisation</h3><p>This removes the shared space and all memberships. Members’ own projects and certificates stay in their accounts.</p></div><Field label="Type the organisation name to confirm"><input value={deleteName} onChange={e => setDeleteName(e.target.value)} autoComplete="off" /></Field><button className="button button-danger" disabled={busy || deleteName !== org.name} onClick={deleteOrganisation}><Trash2 size={16} />Delete organisation</button></div>}

@@ -99,17 +99,17 @@ export default function OrganisationProfile() {
         <ArrowLeft size={16} />
         Back to organisation dashboard
       </Link>
-      <PageHeader title="Organisation profile" description="Official details and verification standing.">
+      <PageHeader title="Organisation profile" description={isManager ? 'Official details and verification standing.' : 'About this organisation.'}>
         {org?.role === 'owner' && !editing && (
           <button type="button" className="button button-secondary" onClick={startEditing}>
             <Pencil size={16} />
             Edit profile
           </button>
         )}
-        <Link className="button button-secondary" to={`/organisations/${orgId}/verification-status`}>
+        {isManager && <Link className="button button-secondary" to={`/organisations/${orgId}/verification-status`}>
           <ShieldCheck size={16} />
           Verification status
-        </Link>
+        </Link>}
       </PageHeader>
 
       {error && (
@@ -146,7 +146,7 @@ export default function OrganisationProfile() {
               </div>
               <p className="org-hero-meta">
                 <span>{formatOrgType(org.organisation_type)}</span>
-                {org.website_domain && <span><Globe size={14} /> {org.website_domain}</span>}
+                {isManager && org.website_domain && <span><Globe size={14} /> {org.website_domain}</span>}
               </p>
               {org.description && <p className="org-hero-desc">{org.description}</p>}
             </div>
@@ -216,7 +216,7 @@ export default function OrganisationProfile() {
                 </div>
               </form>
             </section>
-          ) : (
+          ) : isManager && (
             <div className="organisation-grid">
               <section className="panel organisation-panel">
                 <h3>Institutional details</h3>

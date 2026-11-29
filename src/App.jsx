@@ -11,6 +11,7 @@ import Profile from './pages/Profile'
 import Organisations from './pages/Organisations'
 import OrganisationRegister from './pages/OrganisationRegister'
 import OrganisationProfile from './pages/OrganisationProfile'
+import OrganisationVerificationRoute from './components/OrganisationVerificationRoute'
 import DomainVerification from './pages/DomainVerification'
 import IdentityVerification from './pages/IdentityVerification'
 import VerificationStatus from './pages/VerificationStatus'
@@ -49,9 +50,11 @@ function App() {
             <Route path="organisations/:orgId/groups/:groupId" element={<Organisations />} />
             <Route path="organisations/:orgId/members/:memberId" element={<Organisations />} />
             <Route path="organisations/:orgId/profile" element={<OrganisationProfile />} />
-            <Route path="organisations/:orgId/verify-domain" element={<DomainVerification />} />
-            <Route path="organisations/:orgId/verify-identity" element={<IdentityVerification />} />
-            <Route path="organisations/:orgId/verification-status" element={<VerificationStatus />} />
+            <Route path="organisations/:orgId" element={<OrganisationVerificationRoute />}>
+              <Route path="verify-domain" element={<DomainVerification />} />
+              <Route path="verify-identity" element={<IdentityVerification />} />
+              <Route path="verification-status" element={<VerificationStatus />} />
+            </Route>
             <Route path="admin/verifications" element={<AdminVerifications />} />
           </Route>
         </Routes>

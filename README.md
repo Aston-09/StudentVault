@@ -26,7 +26,7 @@ Built with **React 19**, **Tailwind CSS v4**, **Vite**, and **Supabase (PostgreS
 - **Academic Credentials**: Edit first name, last name, and department/major with quick-suggestion chips.
 - **Multivalued Phone Numbers**: Manage multiple contact numbers (primary, secondary, emergency) linked directly to your student ID.
 - **Security & Password Management**: In-app password updates via Supabase Auth with validation and visibility toggles.
-- **Copyable Student UUID**: Rapid one-click copy of unique student identifier for university forms and verification.
+- **Copyable Student ID**: One-click copy of a unique 8-digit student number.
 
 ### 🔒 Enterprise-Grade Security
 - **Supabase Authentication**: Secure email and password signup & login flows.
@@ -178,10 +178,12 @@ After the existing schema and earlier migrations, run `migrations/2026-11-29-org
 
 Then run `migrations/2026-11-29-organisation-management.sql`. It adds owner-only rename and delete actions and in-app invitations by email. The student must already have an account and accept the invitation before their portfolio becomes visible to members. Organisation deletion removes memberships and the shared space; it does not delete personal projects or certificates.
 
-The Student_Vault Supabase project (`jxqgazogwpjuwbvommaa`) received the project-cover, organisations, organisation-management, and signup-trigger permission migrations on November 29, 2026. These were applied with `supabase db query --linked --file ...`, so they are not recorded in Supabase CLI's migration history. Apply them only to other existing databases; do not rerun the non-idempotent organisation migrations on this project. New databases need `database.sql`, the organisation migrations, `migrations/2026-11-29-restrict-signup-trigger.sql`, then `migrations/2026-11-29-organisation-groups.sql`, `migrations/2026-11-29-organisation-group-invitations.sql`, and `migrations/2026-11-29-organisation-group-home.sql`.
+Run `migrations/2026-11-29-eight-digit-student-ids.sql` after organisation management. It assigns existing and new students unique random 8-digit Student IDs and enables invitations by Student ID. If the earlier sequence-based version was applied, rerunning this updated migration replaces those sequential IDs and removes the sequence. Supabase UUIDs remain internal account keys.
+
+The Student_Vault Supabase project (`jxqgazogwpjuwbvommaa`) received the project-cover, organisations, organisation-management, signup-trigger permission, and eight-digit Student ID migrations on November 29, 2026. These were applied with `supabase db query --linked --file ...`, so they are not recorded in Supabase CLI's migration history. Apply them only to other existing databases; do not rerun the non-idempotent organisation migrations on this project. New databases need `database.sql`, the organisation migrations, `migrations/2026-11-29-eight-digit-student-ids.sql`, `migrations/2026-11-29-restrict-signup-trigger.sql`, then `migrations/2026-11-29-organisation-groups.sql`, `migrations/2026-11-29-organisation-group-invitations.sql`, and `migrations/2026-11-29-organisation-group-home.sql`.
 
 - Owners create, rename, and delete the organisation, assign administrator/member roles, manage membership, and reset invite codes.
-- Administrators invite ordinary members by email or code, reset codes, and remove ordinary members. They cannot change roles or remove owners/other administrators.
+- Administrators invite ordinary members by email or Student ID, reset join codes, and remove ordinary members. They cannot change roles or remove owners/other administrators.
 - Members browse the directory and shared portfolios and can leave. Owners cannot leave or be demoted.
 - Joining or creating explicitly shares profile names, departments, projects, certificates, and attached files with fellow members. Emails and phone numbers stay private. Personal dashboard queries remain scoped to the current student.
 - Resetting a code invalidates the previous code. Signed file URLs expire after 60 seconds; a previously issued URL remains valid until expiry after membership removal.

@@ -17,8 +17,28 @@ await db.exec(await readFile(new URL('../database.sql', import.meta.url), 'utf8'
 await db.exec('grant all on all tables in schema public to authenticated; grant select on storage.objects to authenticated')
 await db.exec(await readFile(new URL('../migrations/2026-11-29-organisations.sql', import.meta.url), 'utf8'))
 await db.exec(await readFile(new URL('../migrations/2026-11-29-organisation-management.sql', import.meta.url), 'utf8'))
+await db.query("insert into auth.users values($1,$2,$3)",['00000000-0000-0000-0000-000000000001','student0@example.test',{first_name:'Student0',last_name:'Test',department:'CS'}])
+await db.exec(await readFile(new URL('../migrations/2026-11-29-eight-digit-student-ids.sql', import.meta.url), 'utf8'))
 const ids = [1,2,3,4].map(n => '00000000-0000-0000-0000-00000000000' + n)
-for (const [i,id] of ids.entries()) await db.query("insert into auth.users values($1,$2,$3)",[id,'student'+i+'@example.test',{first_name:'Student'+i,last_name:'Test',department:'CS'}])
+for (const [i,id] of ids.entries()) if (i > 0) await db.query("insert into auth.users values($1,$2,$3)",[id,'student'+i+'@example.test',{first_name:'Student'+i,last_name:'Test',department:'CS'}])
+await db.exec(`
+create sequence public.student_code_sequence start with 10000000;
+alter table public.student alter column student_code set default nextval('public.student_code_sequence')::text;
+drop trigger student_code_immutable on public.student;
+with ranked as (select student_id, row_number() over (order by email) as n from student)
+update student set student_code = (9999999 + ranked.n)::text from ranked where student.student_id = ranked.student_id;
+create trigger student_code_immutable before update of student_code on public.student
+for each row execute function public.keep_student_code();
+`)
+await db.exec(await readFile(new URL('../migrations/2026-11-29-eight-digit-student-ids.sql', import.meta.url), 'utf8'))
+const studentCodes = (await db.query('select student_code from student order by email')).rows.map(row => row.student_code)
+assert.equal(new Set(studentCodes).size, ids.length)
+assert.ok(studentCodes.every(code => /^[0-9]{8}$/.test(code)))
+assert.ok(studentCodes.some((code, index) => index > 0 && Number(code) !== Number(studentCodes[index - 1]) + 1))
+assert.equal((await db.query("select to_regclass('public.student_code_sequence') as sequence")).rows[0].sequence, null)
+await db.exec(await readFile(new URL('../migrations/2026-11-29-eight-digit-student-ids.sql', import.meta.url), 'utf8'))
+assert.deepEqual((await db.query('select student_code from student order by email')).rows.map(row => row.student_code), studentCodes)
+await assert.rejects(db.query('update student set student_code=$1 where student_id=$2',['87654321',ids[0]]),/cannot be changed/)
 const asUser = async id => { await db.exec('reset role'); await db.query("select set_config('request.jwt.claim.sub',$1,false)",[id]); await db.exec('set role authenticated') }
 const rpc = async (sql,params=[]) => (await db.query(sql,params)).rows[0]
 await asUser(ids[0])
@@ -64,7 +84,9 @@ await asUser(ids[0])
 await rpc('select rename_organisation($1,$2)',[org,'Renamed Society'])
 assert.equal((await rpc('select my_organisations() as orgs')).orgs[0].name,'Renamed Society')
 await assert.rejects(db.query('select invite_organisation_member($1,$2,$3)',[org,'student2@example.test','member']),/already a member/)
-await rpc('select invite_organisation_member($1,$2,$3)',[org,'student3@example.test','member'])
+await assert.rejects(db.query('select invite_organisation_member_by_id($1,$2,$3)',[org,'123','member']),/8-digit/)
+await assert.rejects(db.query('select invite_organisation_member_by_id($1,$2,$3)',[org,'99999999','member']),/No student account/)
+await rpc('select invite_organisation_member_by_id($1,$2,$3)',[org,studentCodes[3],'member'])
 assert.equal((await rpc('select organisation_invitations($1) as invitations',[org])).invitations.length,1)
 await rpc('select cancel_organisation_invitation($1,$2)',[org,ids[3]])
 await asUser(ids[3]); assert.equal((await rpc('select my_organisation_invitations() as invitations')).invitations.length,0)
