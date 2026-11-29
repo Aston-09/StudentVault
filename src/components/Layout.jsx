@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Outlet, NavLink, Link, useLocation } from 'react-router-dom'
 import { GraduationCap, House, Award, FolderOpen, UserRound, LogOut, ChevronRight, Building2 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
@@ -15,7 +16,9 @@ const navItems = [
 export default function Layout() {
   const { user } = useAuth()
   const { pathname } = useLocation()
+  const [organisationTrail, setOrganisationTrail] = useState(null)
   const currentPage = navItems.find(item => item.path === pathname || (item.path === '/organisations' && pathname.startsWith('/organisations/')))?.name || 'Workspace'
+  const breadcrumb = organisationTrail?.pathname === pathname ? organisationTrail.items : [{ name: currentPage, path: pathname === '/' ? null : navItems.find(item => item.name === currentPage)?.path }]
   const initials = previewMode ? 'PS' : (user?.user_metadata?.first_name?.[0] || user?.email?.[0] || 'S').toUpperCase()
 
   return (
@@ -37,10 +40,10 @@ export default function Layout() {
       </aside>
       <div className="workspace">
         <header className="workspace-topbar">
-          <nav className="workspace-location" aria-label="Breadcrumb"><Link to="/">My workspace</Link><ChevronRight size={14} aria-hidden="true" />{pathname === '/' ? <span aria-current="page">Dashboard</span> : <Link to={navItems.find(item => item.name === currentPage)?.path || '/'} aria-current={pathname === navItems.find(item => item.name === currentPage)?.path ? 'page' : undefined}>{currentPage}</Link>}</nav>
+          <nav className="workspace-location" aria-label="Breadcrumb"><Link to="/">My workspace</Link>{breadcrumb.map(({ name, path, back }, index) => <span className="breadcrumb-step" key={index}><ChevronRight size={14} aria-hidden="true" />{index === breadcrumb.length - 1 ? <span aria-current="page">{name}</span> : back ? <button type="button" onClick={back}>{name}</button> : <Link to={path}>{name}</Link>}</span>)}</nav>
           <div className="topbar-actions">{previewMode && <span className="preview-badge">Preview</span>}<Link className="account-link" to="/profile" aria-label="Open your profile"><span className="avatar avatar-small">{initials}</span><span>{previewMode ? 'Preview Student' : 'My profile'}</span></Link></div>
         </header>
-        <main id="main-content" className="main-content" tabIndex={-1}><Outlet /></main>
+        <main id="main-content" className="main-content" tabIndex={-1}><Outlet context={setOrganisationTrail} /></main>
       </div>
     </div>
   )

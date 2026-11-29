@@ -38,6 +38,9 @@ function App() {
             <Route path="profile" element={<Profile />} />
             <Route path="organisations" element={<Organisations />} />
             <Route path="organisations/:orgId" element={<Organisations />} />
+            <Route path="organisations/:orgId/manage" element={<Organisations />} />
+            <Route path="organisations/:orgId/groups/:groupId" element={<Organisations />} />
+            <Route path="organisations/:orgId/members/:memberId" element={<Organisations />} />
           </Route>
         </Routes>
       </Router>

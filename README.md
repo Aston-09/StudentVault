@@ -178,7 +178,7 @@ After the existing schema and earlier migrations, run `migrations/2026-11-29-org
 
 Then run `migrations/2026-11-29-organisation-management.sql`. It adds owner-only rename and delete actions and in-app invitations by email. The student must already have an account and accept the invitation before their portfolio becomes visible to members. Organisation deletion removes memberships and the shared space; it does not delete personal projects or certificates.
 
-The Student_Vault Supabase project (`jxqgazogwpjuwbvommaa`) received the project-cover, organisations, organisation-management, and signup-trigger permission migrations on November 29, 2026. These were applied with `supabase db query --linked --file ...`, so they are not recorded in Supabase CLI's migration history. Apply them only to other existing databases; do not rerun the non-idempotent organisation migrations on this project. New databases still need `database.sql` followed by the organisation migrations and `migrations/2026-11-29-restrict-signup-trigger.sql`.
+The Student_Vault Supabase project (`jxqgazogwpjuwbvommaa`) received the project-cover, organisations, organisation-management, and signup-trigger permission migrations on November 29, 2026. These were applied with `supabase db query --linked --file ...`, so they are not recorded in Supabase CLI's migration history. Apply them only to other existing databases; do not rerun the non-idempotent organisation migrations on this project. New databases need `database.sql`, the organisation migrations, `migrations/2026-11-29-restrict-signup-trigger.sql`, then `migrations/2026-11-29-organisation-groups.sql`, `migrations/2026-11-29-organisation-group-invitations.sql`, and `migrations/2026-11-29-organisation-group-home.sql`.
 
 - Owners create, rename, and delete the organisation, assign administrator/member roles, manage membership, and reset invite codes.
 - Administrators invite ordinary members by email or code, reset codes, and remove ordinary members. They cannot change roles or remove owners/other administrators.
@@ -190,3 +190,21 @@ The Student_Vault Supabase project (`jxqgazogwpjuwbvommaa`) received the project
 Preview organisations use session storage, separate from Supabase. Join `studentvault-demo` to explore the sample directory. Create an organisation to inspect owner controls. Preview invitations can be staged in that session, but no email is sent. Preview files remain disabled.
 
 Database regression checks are in `tests/organisation-access.mjs`. They use an isolated PGlite database with mocked Supabase auth/storage schemas, execute the real base schema and migration, and test privilege escalation, role boundaries, membership removal, private directory fields, invite rotation, and storage isolation. To run, install `@electric-sql/pglite` in a temporary QA folder, set `PGLITE_MODULE` to the file URL of its `dist/index.js`, then run `node tests/organisation-access.mjs`. This QA dependency is not included in the application bundle.
+
+### Groups within an organisation
+
+Run `migrations/2026-11-29-organisation-groups.sql` after the organisation-management migration on an existing database. An owner or administrator can create a group, choose an existing organisation member as Group Head, reassign that head, or delete the group. Any organisation member can join a group and select certificates and projects from their collection to show there. They can update the selection or leave; Group Heads must be reassigned before leaving or being removed from the organisation.
+
+This groups migration was applied to the Student_Vault Supabase project on November 29, 2026 with the Supabase CLI. It is not recorded in CLI migration history; do not rerun it on that project.
+
+Every organisation member can open a group roster and each group member’s selected work. The Group Head role applies only inside that group. The existing organisation directory still shares full member portfolios and files with all organisation members; selecting fewer items for a group does not restrict that broader access.
+
+Apply `migrations/2026-11-29-organisation-group-invitations.sql` after the groups migration on existing databases. Organisation owners and administrators can invite existing organisation members from a group page; invitees accept or decline from the organisation overview. Members can also join any group directly. Direct joins clear a pending invitation. The invitation migration was applied to the Student_Vault Supabase project on November 29, 2026 with the Supabase CLI and is not recorded in CLI migration history.
+
+The organisation overview at `/organisations/:orgId` lists groups and members. `/organisations/:orgId/manage` contains group creation, organisation settings, and member administration. Group details and selected sharing live at `/organisations/:orgId/groups/:groupId`; full member portfolios live at `/organisations/:orgId/members/:memberId`.
+
+Apply `migrations/2026-11-29-organisation-group-home.sql` after the group-invitations migration. New groups require a description; an administrator or Group Head can edit it later. Existing groups initially show a prompt to add one. The group home shows the Group Head and member names. Selecting a name opens only that member’s selected group certificates and projects; selecting your own name opens the sharing checklist. Any member of the parent organisation can see the group roster and selected group work, matching their existing organisation-wide portfolio access. Direct table access remains blocked.
+
+The group-home migration was applied to the Student_Vault Supabase project on November 29, 2026 with the Supabase CLI. It is not recorded in CLI migration history; do not rerun it on that project.
+
+`tests/group-access.mjs` checks group role boundaries, selected sharing, invitation access and responses, ownership, membership cleanup, and deletion with the same `PGLITE_MODULE` setting as `tests/organisation-access.mjs`.
