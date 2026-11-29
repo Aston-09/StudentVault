@@ -1,22 +1,34 @@
+import { PageHeader, Field, EmptyState, UploadField } from '../components/UI'
 import { useState, useEffect, useRef } from 'react'
-import { Plus, X, Upload, FolderKanban, Download, Trash2, Code2 } from 'lucide-react'
+import { Plus, X, FolderKanban, Download, Trash2, Code2, ExternalLink, ImagePlus, ChevronDown, Pencil } from 'lucide-react'
+import { useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { validateUpload } from '../lib/uploadPolicy'
+import { previewMode, previewProjects } from '../lib/preview'
 import { useAuth } from '../contexts/AuthContext'
 
 export default function Projects() {
   const { user } = useAuth()
+  const [searchParams] = useSearchParams()
   const [projects, setProjects] = useState([])
-  const [showAddForm, setShowAddForm] = useState(false)
+  const [showAddForm, setShowAddForm] = useState(searchParams.get('add') === 'true')
   const [loading, setLoading] = useState(false)
   const [uploading, setUploading] = useState(false)
+  const [expandedProject, setExpandedProject] = useState(null)
+  const [editingLink, setEditingLink] = useState(null)
+  const [linkDraft, setLinkDraft] = useState('')
+  const [linkSaving, setLinkSaving] = useState(false)
+  const [linkError, setLinkError] = useState('')
   const fileInputRef = useRef()
 
   const [formData, setFormData] = useState({
     title: '',
     description: '',
+    project_url: '',
     start_date: '',
     end_date: '',
     file: null,
+    cover: null,
     technologies: [{ tech: '', role: '' }]
   })
 
@@ -25,25 +37,27 @@ export default function Projects() {
   }, [user])
 
   async function fetchData() {
+    if (previewMode) {
+      setProjects(previewProjects)
+      return
+    }
     if (!user) return
     setLoading(true)
     
     // Fetch projects
     const { data: projs } = await supabase.from('project').select('*').order('start_date', { ascending: false })
     
-    // For each project, fetch its USES and TECHNOLOGY
+    // For each project, fetch its technologies and roles
     const projectsWithTech = await Promise.all((projs || []).map(async (p) => {
       const { data: uses } = await supabase
         .from('uses')
-        .select(`
-          role,
-          technology (
-            technology_name
-          )
-        `)
+        .select('role, technology_name')
         .eq('project_id', p.project_id)
         
-      return { ...p, tech_uses: uses || [] }
+      const { data: cover } = p.cover_path
+        ? await supabase.storage.from('student-files').createSignedUrl(p.cover_path, 3600)
+        : { data: null }
+      return { ...p, tech_uses: uses || [], cover_url: cover?.signedUrl }
     }))
 
     setProjects(projectsWithTech)
@@ -56,6 +70,10 @@ export default function Projects() {
 
   const handleFileChange = (e) => {
     setFormData({ ...formData, file: e.target.files[0] })
+  }
+
+  const handleCoverChange = (e) => {
+    setFormData({ ...formData, cover: e.target.files[0] })
   }
 
   const handleTechChange = (index, field, value) => {
@@ -76,72 +94,80 @@ export default function Projects() {
 
   const handleAddProject = async (e) => {
     e.preventDefault()
+    if (previewMode) return
     if (!formData.file) return alert("Please select a file to upload")
+    if (!formData.cover) return alert("Please select a cover photo")
     if (new Date(formData.end_date) < new Date(formData.start_date)) {
       return alert("End date cannot be before start date")
     }
     
     setUploading(true)
 
+    let filePath
+    let coverPath
+    let createdProjectId
     try {
+      const projectUrl = new URL(formData.project_url.trim())
+      if (!['http:', 'https:'].includes(projectUrl.protocol)) throw new Error('Project link must start with http:// or https://')
       // 1. Upload file
-      const fileExt = formData.file.name.split('.').pop()
+      const { extension: fileExt, contentType } = validateUpload(formData.file, ['pdf', 'zip', 'jpg', 'jpeg', 'png'])
+      const { extension: coverExt, contentType: coverType } = validateUpload(formData.cover, ['jpg', 'jpeg', 'png'])
       const fileName = `${Date.now()}_${Math.random().toString(36).substring(7)}.${fileExt}`
-      const filePath = `projects/${user.id}/${fileName}`
+      filePath = `projects/${user.id}/${fileName}`
+      coverPath = `projects/${user.id}/${crypto.randomUUID()}.${coverExt}`
 
       const { error: uploadError } = await supabase.storage
         .from('student-files')
-        .upload(filePath, formData.file)
+        .upload(filePath, formData.file, { contentType })
 
       if (uploadError) throw uploadError
+
+      const { error: coverError } = await supabase.storage
+        .from('student-files')
+        .upload(coverPath, formData.cover, { contentType: coverType })
+      if (coverError) throw coverError
 
       // 2. Insert PROJECT record
       const { data: projectData, error: dbError } = await supabase.from('project').insert({
         student_id: user.id,
         title: formData.title,
         description: formData.description,
+        project_url: projectUrl.href,
         start_date: formData.start_date,
         end_date: formData.end_date,
-        file_path: filePath
+        file_path: filePath,
+        cover_path: coverPath
       }).select().single()
 
       if (dbError) throw dbError
+      createdProjectId = projectData.project_id
 
-      // 3. Process Technologies
+      // 3. Save technologies on this project
       for (const t of formData.technologies) {
         if (!t.tech || !t.role) continue;
         
         const techName = t.tech.trim()
-        
-        // Try to insert technology, ignore if exists
-        const { data: existingTech } = await supabase.from('technology').select('technology_id').eq('technology_name', techName).single()
-        
-        let techId = existingTech?.technology_id
-
-        if (!techId) {
-          const { data: newTech, error: techError } = await supabase.from('technology').insert({
-            technology_name: techName
-          }).select().single()
-          
-          if (!techError && newTech) {
-            techId = newTech.technology_id
-          }
-        }
-
-        if (techId) {
-          await supabase.from('uses').insert({
-            project_id: projectData.project_id,
-            technology_id: techId,
-            role: t.role.trim()
-          })
-        }
+        if (!techName) continue
+        const { error: useError } = await supabase.from('uses').upsert({
+          project_id: projectData.project_id,
+          technology_name: techName,
+          role: t.role.trim()
+        }, { onConflict: 'project_id,technology_name' })
+        if (useError) throw useError
       }
 
       // Reset & Refresh
-      setFormData({ title: '', description: '', start_date: '', end_date: '', file: null, technologies: [{ tech: '', role: '' }] })
+      setFormData({ title: '', description: '', project_url: '', start_date: '', end_date: '', file: null, cover: null, technologies: [{ tech: '', role: '' }] })
+      if (fileInputRef.current) fileInputRef.current.value = ''
       setShowAddForm(false)
       fetchData()
     } catch (error) {
+      if (createdProjectId) {
+        fetchData()
+        alert(`Project saved, but its technologies could not be saved: ${error.message}`)
+        return
+      }
+      if (filePath) await supabase.storage.from('student-files').remove([filePath, coverPath].filter(Boolean))
       alert("Error adding project: " + error.message)
     } finally {
       setUploading(false)
@@ -149,21 +175,45 @@ export default function Projects() {
   }
 
   const handleDelete = async (proj) => {
+    if (previewMode) return
     if (!window.confirm(`Are you sure you want to delete ${proj.title}?`)) return
     
     // Delete record (cascades to USES)
     await supabase.from('project').delete().eq('project_id', proj.project_id)
     
     // Delete file
-    await supabase.storage.from('student-files').remove([proj.file_path])
+    await supabase.storage.from('student-files').remove([proj.file_path, proj.cover_path].filter(Boolean))
     
     fetchData()
   }
 
   const handleDownload = async (filePath) => {
+    if (previewMode) return
     const { data, error } = await supabase.storage.from('student-files').createSignedUrl(filePath, 60)
     if (error) alert("Error fetching file")
     else window.open(data.signedUrl, '_blank')
+  }
+
+  const safeProjectUrl = (value) => {
+    try {
+      const url = new URL(value)
+      return ['http:', 'https:'].includes(url.protocol) ? url.href : null
+    } catch { return null }
+  }
+
+  const saveProjectLink = async (event, proj) => {
+    event.preventDefault()
+    const projectUrl = safeProjectUrl(linkDraft.trim())
+    if (!projectUrl) { setLinkError('Enter a full link starting with https:// or http://.'); return }
+    setLinkSaving(true); setLinkError('')
+    try {
+      if (!previewMode) {
+        const { error } = await supabase.from('project').update({ project_url: projectUrl }).eq('project_id', proj.project_id).eq('student_id', user.id)
+        if (error) throw error
+      }
+      setProjects(current => current.map(item => item.project_id === proj.project_id ? { ...item, project_url: projectUrl } : item))
+      setEditingLink(null)
+    } catch (error) { setLinkError(error.message) } finally { setLinkSaving(false) }
   }
 
   // Derived Attribute Calculation
@@ -177,168 +227,47 @@ export default function Projects() {
   }
 
   return (
-    <div className="space-y-6">
-      <header className="flex justify-between items-center">
-        <div>
-          <h1 className="text-3xl font-bold text-white">Projects</h1>
-          <p className="text-slate-400 mt-1">Showcase your practical experience</p>
-        </div>
-        <button 
-          onClick={() => setShowAddForm(!showAddForm)}
-          className="flex items-center space-x-2 bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2.5 rounded-lg font-medium transition-colors shadow-lg shadow-indigo-500/30"
-        >
-          {showAddForm ? <X size={20} /> : <Plus size={20} />}
-          <span>{showAddForm ? 'Cancel' : 'Add Project'}</span>
-        </button>
-      </header>
-
-      {showAddForm && (
-        <div className="bg-slate-800 p-6 rounded-xl border border-slate-700 animate-in fade-in slide-in-from-top-4">
-          <h2 className="text-xl font-semibold mb-4 text-white">Add New Project</h2>
-          <form onSubmit={handleAddProject} className="space-y-6">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="md:col-span-2">
-                <label className="block text-sm font-medium text-slate-300 mb-1">Project Title</label>
-                <input required type="text" name="title" value={formData.title} onChange={handleInputChange} className="w-full bg-slate-900 border border-slate-700 rounded-lg px-4 py-2 text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="e.g. Student Vault System" />
-              </div>
-              <div className="md:col-span-2">
-                <label className="block text-sm font-medium text-slate-300 mb-1">Description</label>
-                <textarea rows="3" name="description" value={formData.description} onChange={handleInputChange} className="w-full bg-slate-900 border border-slate-700 rounded-lg px-4 py-2 text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="Brief overview of the project..." />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-slate-300 mb-1">Start Date</label>
-                <input required type="date" name="start_date" value={formData.start_date} onChange={handleInputChange} className="w-full bg-slate-900 border border-slate-700 rounded-lg px-4 py-2 text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-slate-300 mb-1">End Date</label>
-                <input required type="date" name="end_date" value={formData.end_date} onChange={handleInputChange} className="w-full bg-slate-900 border border-slate-700 rounded-lg px-4 py-2 text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-              </div>
-            </div>
-
-            <div className="border-t border-slate-700 pt-4">
-              <div className="flex justify-between items-center mb-2">
-                <label className="block text-sm font-medium text-slate-300">Technologies Used</label>
-                <button type="button" onClick={addTechField} className="text-indigo-400 hover:text-indigo-300 text-sm flex items-center">
-                  <Plus size={16} className="mr-1" /> Add Technology
-                </button>
-              </div>
-              
-              <div className="space-y-3">
-                {formData.technologies.map((t, index) => (
-                  <div key={index} className="flex space-x-2">
-                    <input 
-                      required type="text" placeholder="Technology (e.g. React)"
-                      value={t.tech} onChange={(e) => handleTechChange(index, 'tech', e.target.value)}
-                      className="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm" 
-                    />
-                    <input 
-                      required type="text" placeholder="Your Role (e.g. Frontend)"
-                      value={t.role} onChange={(e) => handleTechChange(index, 'role', e.target.value)}
-                      className="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm" 
-                    />
-                    {formData.technologies.length > 1 && (
-                      <button type="button" onClick={() => removeTechField(index)} className="p-2 text-slate-500 hover:bg-slate-700 rounded-lg">
-                        <X size={18} />
-                      </button>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div className="border-t border-slate-700 pt-4">
-              <label className="block text-sm font-medium text-slate-300 mb-1">Project File / Report (PDF)</label>
-              <div className="flex items-center space-x-4">
-                <button 
-                  type="button" 
-                  onClick={() => fileInputRef.current?.click()}
-                  className="flex items-center space-x-2 bg-slate-700 hover:bg-slate-600 text-white px-4 py-2 rounded-lg transition-colors border border-slate-600"
-                >
-                  <Upload size={18} />
-                  <span>Choose File</span>
-                </button>
-                <span className="text-slate-400 text-sm">
-                  {formData.file ? formData.file.name : 'No file selected'}
-                </span>
-                <input 
-                  type="file" 
-                  ref={fileInputRef} 
-                  onChange={handleFileChange} 
-                  className="hidden" 
-                  accept=".pdf,.zip,.jpg,.png" 
-                />
-              </div>
-            </div>
-
-            <div className="pt-2 flex justify-end">
-              <button 
-                type="submit" 
-                disabled={uploading}
-                className="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-2 rounded-lg font-medium transition-colors shadow-lg shadow-indigo-500/30 disabled:opacity-50"
-              >
-                {uploading ? 'Saving...' : 'Save Project'}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
-
-      {/* Projects List */}
-      {loading ? (
-        <div className="text-slate-400">Loading projects...</div>
-      ) : projects.length === 0 ? (
-        <div className="text-center py-12 bg-slate-800 rounded-xl border border-slate-700">
-          <FolderKanban size={48} className="mx-auto text-slate-500 mb-4" />
-          <h3 className="text-lg font-medium text-white mb-2">No projects found</h3>
-          <p className="text-slate-400">Add your first project to showcase your work.</p>
-        </div>
-      ) : (
-        <div className="space-y-6">
-          {projects.map(proj => (
-            <div key={proj.project_id} className="bg-slate-800 rounded-xl border border-slate-700 overflow-hidden hover:border-slate-600 transition-colors group">
-              <div className="p-6">
-                <div className="flex justify-between items-start mb-2">
-                  <h3 className="text-xl font-bold text-white" title={proj.title}>{proj.title}</h3>
-                  <span className="bg-indigo-500/10 text-indigo-400 text-xs px-3 py-1 rounded-full font-medium">
-                    Duration: {calculateDuration(proj.start_date, proj.end_date)}
-                  </span>
-                </div>
-                <p className="text-sm text-slate-300 mb-4">{proj.description}</p>
-                
-                <div className="mb-4">
-                  <h4 className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2 flex items-center"><Code2 size={14} className="mr-1"/> Technologies & Roles</h4>
-                  <div className="flex flex-wrap gap-2">
-                    {proj.tech_uses.map((use, idx) => (
-                      <div key={idx} className="bg-slate-900 border border-slate-700 px-3 py-1.5 rounded-lg text-xs">
-                        <span className="text-slate-200 font-medium">{use.technology.technology_name}</span>
-                        <span className="text-slate-500 mx-1">•</span>
-                        <span className="text-indigo-300">{use.role}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="flex justify-between items-center pt-4 border-t border-slate-700 mt-4">
-                  <button 
-                    onClick={() => handleDownload(proj.file_path)}
-                    className="flex items-center space-x-1 text-indigo-400 hover:text-indigo-300 transition-colors text-sm font-medium"
-                  >
-                    <Download size={16} />
-                    <span>View Project File</span>
-                  </button>
-                  <button 
-                    onClick={() => handleDelete(proj)}
-                    className="text-slate-500 hover:text-red-400 transition-colors opacity-0 group-hover:opacity-100"
-                    title="Delete"
-                  >
-                    <Trash2 size={18} />
-                  </button>
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
+    <div className="page">
+      <PageHeader title="Projects" description="The ideas you’ve brought to life, all in one place.">
+        <button className="button button-primary" onClick={() => setShowAddForm(!showAddForm)} aria-expanded={showAddForm} aria-controls="project-form">{showAddForm ? <X size={18} /> : <Plus size={18} />}{showAddForm ? 'Close form' : 'Add project'}</button>
+      </PageHeader>
+      {showAddForm && <section className="panel form-panel" id="project-form">
+        <div className="section-heading"><FolderKanban size={22} /><div><h2>New project</h2><p>Give your work a place in your portfolio.</p></div></div>
+        <form onSubmit={handleAddProject}>
+          <div className="form-grid">
+            <div className="full-width"><Field label="Project title"><input required name="title" value={formData.title} onChange={handleInputChange} placeholder="e.g. Student Portfolio" /></Field></div>
+            <div className="full-width"><Field label="Description"><textarea name="description" rows={3} value={formData.description} onChange={handleInputChange} placeholder="What did you create, and what did you learn?" /></Field></div>
+            <div className="full-width"><Field label="Project destination"><input required type="url" name="project_url" value={formData.project_url} onChange={handleInputChange} placeholder="https://example.com/your-project" /></Field><span className="field-hint">Link to your live project, source code, photo gallery, video, or any page you want visitors to see.</span></div>
+            <Field label="Start date"><input required type="date" name="start_date" value={formData.start_date} onChange={handleInputChange} /></Field>
+            <Field label="End date"><input required type="date" name="end_date" min={formData.start_date} value={formData.end_date} onChange={handleInputChange} /></Field>
+          </div>
+          <section className="form-section">
+            <div className="form-section-header"><h3>Technologies & roles</h3><button type="button" className="button button-text" onClick={addTechField}><Plus size={16} />Add another</button></div>
+            {formData.technologies.map((t, index) => <div className="tech-row" key={index}>
+              <Field label="Technology"><input required maxLength={80} placeholder="e.g. React" value={t.tech} onChange={e => handleTechChange(index, 'tech', e.target.value)} /></Field>
+              <Field label="Your role"><input required placeholder="e.g. Frontend developer" value={t.role} onChange={e => handleTechChange(index, 'role', e.target.value)} /></Field>
+              {formData.technologies.length > 1 && <button type="button" className="icon-button" onClick={() => removeTechField(index)} aria-label={`Remove technology ${index + 1}`}><X size={18} /></button>}
+            </div>)}
+          </section>
+          <div className="upload-field"><span className="field-label">Cover photo</span><div className="upload-area"><ImagePlus size={24} strokeWidth={1.5} /><div><label className="upload-label">Choose a cover photo<input required type="file" accept=".jpg,.jpeg,.png" onChange={handleCoverChange} className="sr-only" /></label><p>{formData.cover ? formData.cover.name : 'JPG or PNG, up to 10 MB. This appears on your project card.'}</p></div></div></div>
+          <UploadField inputRef={fileInputRef} onChange={handleFileChange} file={formData.file} accept=".pdf,.zip,.jpg,.jpeg,.png" description="PDF, ZIP, JPG, or PNG" />
+          <div className="form-actions">{previewMode && <span className="field-hint">Saving is paused in frontend preview.</span>}<button type="button" className="button button-secondary" onClick={() => setShowAddForm(false)}>Cancel</button><button type="submit" className="button button-primary" disabled={uploading || previewMode}>{uploading ? 'Saving…' : 'Save project'}</button></div>
+        </form>
+      </section>}
+      {loading ? <p className="field-hint" role="status">Loading your projects…</p> : projects.length === 0 ? <EmptyState title="Make room for your next idea" description="Add a project and show what you’ve been working on." /> : <div className="record-grid project-grid">
+        {projects.map((proj, index) => <article key={proj.project_id} className={`record-card project-card${expandedProject === proj.project_id ? ' is-expanded' : ''}`}>
+          <div className="project-visual">{proj.cover_url ? <img src={proj.cover_url} alt={`Cover for ${proj.title}`} loading="lazy" /> : <div className="project-placeholder"><Code2 size={42} strokeWidth={1} /><span>{proj.tech_uses[0]?.technology_name || 'Project'}</span></div>}</div>
+          <div className="project-content">
+          <div className="project-overline"><span>Project {String(index + 1).padStart(2, '0')}</span><span>{new Date(proj.end_date).getFullYear()}</span></div>
+          <div className="project-title-row"><h2>{proj.title}</h2><button className="icon-button" type="button" aria-expanded={expandedProject === proj.project_id} aria-controls={`project-description-${proj.project_id}`} aria-label={`${expandedProject === proj.project_id ? 'Collapse' : 'Expand'} ${proj.title} details`} onClick={() => setExpandedProject(expandedProject === proj.project_id ? null : proj.project_id)}><ChevronDown size={18} /></button></div>
+          <p className="project-description" id={`project-description-${proj.project_id}`}>{proj.description || 'A project in your academic portfolio.'}</p>
+          <div className="project-facts"><div><span>Timeline</span><strong>{new Date(proj.start_date).toLocaleDateString(undefined, { month: 'short', year: 'numeric' })} — {new Date(proj.end_date).toLocaleDateString(undefined, { month: 'short', year: 'numeric' })}</strong><small>{calculateDuration(proj.start_date, proj.end_date)}</small></div><div><span>Contribution</span><strong>{[...new Set(proj.tech_uses.map(use => use.role).filter(Boolean))].join(', ') || 'Project creator'}</strong><small>{proj.tech_uses.length} {proj.tech_uses.length === 1 ? 'technology' : 'technologies'}</small></div></div>
+          <div className="tech-tags">{proj.tech_uses.map((use, idx) => <span className="tag" key={idx}>{use.technology_name}</span>)}</div>
+          {editingLink === proj.project_id && <form className="project-link-editor" onSubmit={event => saveProjectLink(event, proj)}><Field label="Where should Visit project open?"><input autoFocus type="url" required value={linkDraft} onChange={event => setLinkDraft(event.target.value)} placeholder="https://github.com/you/project" /></Field>{linkError && <span className="field-hint" role="alert">{linkError}</span>}<div className="action-row"><button className="button button-primary" disabled={linkSaving}>{linkSaving ? 'Saving…' : 'Save link'}</button><button type="button" className="button button-text" onClick={() => setEditingLink(null)}>Cancel</button></div></form>}
+          <div className="record-actions"><div className="project-links">{safeProjectUrl(proj.project_url) ? <><a href={safeProjectUrl(proj.project_url)} target="_blank" rel="noopener noreferrer" className="button button-primary"><ExternalLink size={17} />Visit project</a><button onClick={() => { setEditingLink(proj.project_id); setLinkDraft(proj.project_url || ''); setLinkError('') }} className="button button-text"><Pencil size={15} />Edit link</button></> : <button className="button button-secondary" onClick={() => { setEditingLink(proj.project_id); setLinkDraft(''); setLinkError('') }}><ExternalLink size={17} />Add project link</button>}{proj.file_path && <button onClick={() => handleDownload(proj.file_path)} className="button button-text" disabled={previewMode}><Download size={17} />View file</button>}</div><button onClick={() => handleDelete(proj)} className="icon-button danger" disabled={previewMode} aria-label={`Delete ${proj.title}`}><Trash2 size={17} /></button></div>
+          </div>
+        </article>)}
+      </div>}
     </div>
   )
 }

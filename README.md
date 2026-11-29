@@ -59,8 +59,7 @@ Student Vault utilizes a relational PostgreSQL database schema defined in [`data
 - **`CATEGORY`**: User-defined classification categories for certificates.
 - **`CERTIFICATE`**: Certificate records with issuer details, dates, category foreign keys, and storage paths.
 - **`PROJECT`**: Project records with start/end timelines, descriptions, and storage file references.
-- **`TECHNOLOGY`**: Global registry of technologies, frameworks, and programming languages.
-- **`USES`**: Junction entity linking projects and technologies with custom student roles.
+- **`USES`**: Technology names and student roles stored on each project, protected by project ownership policies.
 
 ---
 
@@ -93,10 +92,14 @@ npm install
 1. Navigate to your [Supabase Dashboard](https://app.supabase.com/) and open your project.
 2. Go to the **SQL Editor** tab.
 3. Open [`database.sql`](./database.sql) from this repository, copy its contents, paste them into the SQL editor, and run the script. This will:
-   - Create all tables (`STUDENT`, `STUDENT_PHONE`, `CATEGORY`, `CERTIFICATE`, `PROJECT`, `TECHNOLOGY`, `USES`).
+   - Create all tables (`STUDENT`, `STUDENT_PHONE`, `CATEGORY`, `CERTIFICATE`, `PROJECT`, `USES`).
    - Enable Row Level Security (RLS) on all tables.
    - Apply user-specific access control policies.
-   - Configure the `student-files` storage bucket and file access policies.
+   - Configure the `student-files` storage bucket with a 10 MB upload limit, PDF/JPEG/PNG/ZIP MIME types, and file access policies.
+
+For a database created from the previous schema, run [`migrations/2026-11-29-secure-uploads-and-technologies.sql`](./migrations/2026-11-29-secure-uploads-and-technologies.sql) in the SQL Editor instead of rerunning `database.sql`. The migration keeps the old `TECHNOLOGY` table as a read-only archive so its unlinked names are not lost.
+
+Run [`migrations/2026-11-29-project-cover.sql`](./migrations/2026-11-29-project-cover.sql) on an existing database before saving projects with cover photos and project links. New databases include both columns in `database.sql`.
 
 ---
 
@@ -120,6 +123,10 @@ npm run dev
 ```
 
 Open your browser and navigate to `http://localhost:5173` to explore Student Vault.
+
+For temporary frontend review, set `VITE_PREVIEW_MODE=true` in `.env.development.local` and run `npm run dev`. This opens a sample dashboard, three demo certificates, three demo projects, and a profile without sign-in. Certificate uploads create local preview books that reset when you leave the page; other save, delete, download, and account actions are disabled. Remove the setting (or set it to `false`) and restart Vite to restore login and registration. Preview mode is disabled in production builds.
+
+Certificate descriptions require [`migrations/2026-11-29-certificate-descriptions.sql`](./migrations/2026-11-29-certificate-descriptions.sql) on existing databases. New databases include the field in `database.sql`. Each certificate becomes one selectable book; its open spread shows the uploaded document and its metadata/description. On narrow screens, use the Certificate and Details page buttons.
 
 ---
 
@@ -164,3 +171,20 @@ StudentVault/
 ## 📄 License
 
 This project is open source and available under the [MIT License](LICENSE).
+
+## Organisations
+
+After the existing schema and earlier migrations, run `migrations/2026-11-29-organisations.sql` once in the Supabase SQL Editor. This migration adds organisations, memberships, private RPCs, shared-file read policies, and an auth signup trigger. It has not been applied automatically.
+
+Then run `migrations/2026-11-29-organisation-management.sql`. It adds owner-only rename and delete actions and in-app invitations by email. The student must already have an account and accept the invitation before their portfolio becomes visible to members. Organisation deletion removes memberships and the shared space; it does not delete personal projects or certificates.
+
+- Owners create, rename, and delete the organisation, assign administrator/member roles, manage membership, and reset invite codes.
+- Administrators invite ordinary members by email or code, reset codes, and remove ordinary members. They cannot change roles or remove owners/other administrators.
+- Members browse the directory and shared portfolios and can leave. Owners cannot leave or be demoted.
+- Joining or creating explicitly shares profile names, departments, projects, certificates, and attached files with fellow members. Emails and phone numbers stay private. Personal dashboard queries remain scoped to the current student.
+- Resetting a code invalidates the previous code. Signed file URLs expire after 60 seconds; a previously issued URL remains valid until expiry after membership removal.
+- Registration supports email confirmation using profile metadata and the new signup trigger.
+
+Preview organisations use session storage, separate from Supabase. Join `studentvault-demo` to explore the sample directory. Create an organisation to inspect owner controls. Preview invitations can be staged in that session, but no email is sent. Preview files remain disabled.
+
+Database regression checks are in `tests/organisation-access.mjs`. They use an isolated PGlite database with mocked Supabase auth/storage schemas, execute the real base schema and migration, and test privilege escalation, role boundaries, membership removal, private directory fields, invite rotation, and storage isolation. To run, install `@electric-sql/pglite` in a temporary QA folder, set `PGLITE_MODULE` to the file URL of its `dist/index.js`, then run `node tests/organisation-access.mjs`. This QA dependency is not included in the application bundle.

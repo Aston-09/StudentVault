@@ -1,6 +1,10 @@
+import { Field } from '../components/UI'
+import { GraduationCap } from 'lucide-react'
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import Scenery, { SceneryToggle } from '../components/Scenery'
+import { useSceneryMotion } from '../lib/useSceneryMotion'
 
 export default function Login() {
   const [email, setEmail] = useState('')
@@ -8,6 +12,9 @@ export default function Login() {
   const [error, setError] = useState(null)
   const [loading, setLoading] = useState(false)
   const navigate = useNavigate()
+  const [params] = useSearchParams()
+  const [orgAction, setOrgAction] = useState(['create', 'join'].includes(params.get('action')) ? params.get('action') : '')
+  const { paused, toggle } = useSceneryMotion()
 
   const handleLogin = async (e) => {
     e.preventDefault()
@@ -15,58 +22,21 @@ export default function Login() {
     setError(null)
     const { error } = await supabase.auth.signInWithPassword({ email, password })
     if (error) setError(error.message)
-    else navigate('/')
+    else navigate(orgAction ? '/organisations?action=' + orgAction : '/')
     setLoading(false)
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-900 px-4">
-      <div className="max-w-md w-full bg-slate-800 rounded-2xl shadow-xl p-8 border border-slate-700">
-        <div className="text-center mb-8">
-          <h2 className="text-3xl font-bold bg-gradient-to-r from-blue-400 to-indigo-400 bg-clip-text text-transparent">
-            Student Vault
-          </h2>
-          <p className="text-slate-400 mt-2">Welcome back. Login to your account.</p>
-        </div>
-        
-        {error && <div className="mb-4 p-3 bg-red-500/10 border border-red-500/20 text-red-400 rounded-lg text-sm">{error}</div>}
-
-        <form onSubmit={handleLogin} className="space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-slate-300 mb-1">Email</label>
-            <input 
-              type="email" 
-              required
-              value={email}
-              onChange={e => setEmail(e.target.value)}
-              className="w-full bg-slate-900 border border-slate-700 rounded-lg px-4 py-2.5 text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
-              placeholder="student@example.com"
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-slate-300 mb-1">Password</label>
-            <input 
-              type="password" 
-              required
-              value={password}
-              onChange={e => setPassword(e.target.value)}
-              className="w-full bg-slate-900 border border-slate-700 rounded-lg px-4 py-2.5 text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
-              placeholder="••••••••"
-            />
-          </div>
-          <button 
-            disabled={loading}
-            type="submit" 
-            className="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-2.5 rounded-lg transition-all shadow-lg shadow-blue-500/30 disabled:opacity-50"
-          >
-            {loading ? 'Signing in...' : 'Sign In'}
-          </button>
-        </form>
-
-        <p className="mt-6 text-center text-sm text-slate-400">
-          Don't have an account? <Link to="/register" className="text-blue-400 hover:text-blue-300">Register here</Link>
-        </p>
-      </div>
-    </div>
+    <div className="auth-page"><Scenery paused={paused} /><div className="auth-motion-control"><SceneryToggle paused={paused} onToggle={toggle} /></div><section className="auth-card">
+      <div className="auth-heading"><GraduationCap size={38} strokeWidth={1.4} /><h1>Student Vault</h1><p>Welcome back to your academic space.</p></div>
+      {error && <div className="feedback feedback-error" role="alert">{error}</div>}
+      <form onSubmit={handleLogin} className="auth-form">
+        <Field label="Email address"><input type="email" required autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="student@university.edu" /></Field>
+        <Field label="Password"><input type="password" required autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} placeholder="Enter your password" /></Field>
+        <button disabled={loading} type="submit" className="button button-primary">{loading ? 'Signing in…' : 'Sign in'}</button>
+      </form>
+      <div className="auth-organisation"><h2>Your organisation</h2><p>{orgAction ? `Sign in to ${orgAction === 'create' ? 'create your organisation' : 'join an organisation'}.` : 'Bring your team together.'}</p><div className="action-row"><button type="button" className="button button-secondary" aria-pressed={orgAction === 'create'} onClick={() => setOrgAction('create')}>Create organisation</button><button type="button" className="button button-secondary" aria-pressed={orgAction === 'join'} onClick={() => setOrgAction('join')}>Join organisation</button></div></div>
+      <p className="auth-footer">New to Student Vault?<Link to={orgAction ? '/register?action=' + orgAction : '/register'}>Create an account</Link></p>
+    </section></div>
   )
 }

@@ -1,67 +1,47 @@
-import { Outlet, Link, useLocation } from 'react-router-dom'
-import { LayoutDashboard, Award, FolderKanban, UserCircle, LogOut } from 'lucide-react'
+import { Outlet, NavLink, Link, useLocation } from 'react-router-dom'
+import { GraduationCap, House, Award, FolderOpen, UserRound, LogOut, ChevronRight, Building2 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
+import { previewMode } from '../lib/preview'
+import { useAuth } from '../contexts/AuthContext'
+
+const navItems = [
+  { name: 'Dashboard', path: '/', icon: House },
+  { name: 'Certificates', path: '/certificates', icon: Award },
+  { name: 'Projects', path: '/projects', icon: FolderOpen },
+  { name: 'Organisations', path: '/organisations', icon: Building2 },
+  { name: 'Profile', path: '/profile', icon: UserRound },
+]
 
 export default function Layout() {
-  const location = useLocation()
-  
-  const handleLogout = async () => {
-    await supabase.auth.signOut()
-  }
-
-  const navItems = [
-    { name: 'Dashboard', path: '/', icon: LayoutDashboard },
-    { name: 'Certificates', path: '/certificates', icon: Award },
-    { name: 'Projects', path: '/projects', icon: FolderKanban },
-    { name: 'Profile', path: '/profile', icon: UserCircle },
-  ]
+  const { user } = useAuth()
+  const { pathname } = useLocation()
+  const currentPage = navItems.find(item => item.path === pathname || (item.path === '/organisations' && pathname.startsWith('/organisations/')))?.name || 'Workspace'
+  const initials = previewMode ? 'PS' : (user?.user_metadata?.first_name?.[0] || user?.email?.[0] || 'S').toUpperCase()
 
   return (
-    <div className="flex h-screen bg-slate-900 text-slate-100">
-      {/* Sidebar */}
-      <aside className="w-64 bg-slate-800 border-r border-slate-700 flex flex-col">
-        <div className="p-6">
-          <h1 className="text-2xl font-bold bg-gradient-to-r from-blue-400 to-indigo-400 bg-clip-text text-transparent">
-            Student Vault
-          </h1>
-        </div>
-        
-        <nav className="flex-1 px-4 space-y-2 mt-4">
-          {navItems.map((item) => {
-            const Icon = item.icon
-            const isActive = location.pathname === item.path
-            return (
-              <Link
-                key={item.name}
-                to={item.path}
-                className={`flex items-center space-x-3 px-4 py-3 rounded-lg transition-all ${
-                  isActive 
-                    ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/30' 
-                    : 'text-slate-400 hover:bg-slate-700 hover:text-slate-200'
-                }`}
-              >
-                <Icon size={20} />
-                <span className="font-medium">{item.name}</span>
-              </Link>
-            )
-          })}
+    <div className="app-shell">
+      <a className="skip-link" href="#main-content">Skip to content</a>
+      <aside className="sidebar">
+        <Link to="/" className="brand"><GraduationCap size={29} strokeWidth={1.5} /><span>Student Vault<span className="brand-caption">Your academic portfolio</span></span></Link>
+        <nav aria-label="Main navigation" className="main-nav">
+          {navItems.map(({ name, path, icon: Icon }) => (
+            <NavLink key={path} end={path === '/'} to={path} className={({ isActive }) => `nav-link ${isActive ? 'is-active' : ''}`}>
+              <Icon size={19} strokeWidth={1.6} /><span>{name}</span>
+            </NavLink>
+          ))}
         </nav>
-
-        <div className="p-4 border-t border-slate-700">
-          <button 
-            onClick={handleLogout}
-            className="flex items-center space-x-3 px-4 py-3 w-full rounded-lg text-slate-400 hover:bg-red-500/10 hover:text-red-400 transition-colors"
-          >
-            <LogOut size={20} />
-            <span className="font-medium">Logout</span>
-          </button>
+        <div className="sidebar-bottom">
+          <p className="sidebar-note">A little space for<br />big ambitions.</p>
+          {previewMode ? <p className="preview-note">You’re exploring a sample vault.<br />Changes aren’t saved.</p> : <button className="nav-link logout" onClick={() => supabase.auth.signOut()}><LogOut size={18} />Sign out</button>}
         </div>
       </aside>
-
-      {/* Main Content */}
-      <main className="flex-1 overflow-auto bg-slate-900 p-8">
-        <Outlet />
-      </main>
+      <div className="workspace">
+        <header className="workspace-topbar">
+          <nav className="workspace-location" aria-label="Breadcrumb"><Link to="/">My workspace</Link><ChevronRight size={14} aria-hidden="true" />{pathname === '/' ? <span aria-current="page">Dashboard</span> : <Link to={navItems.find(item => item.name === currentPage)?.path || '/'} aria-current={pathname === navItems.find(item => item.name === currentPage)?.path ? 'page' : undefined}>{currentPage}</Link>}</nav>
+          <div className="topbar-actions">{previewMode && <span className="preview-badge">Preview</span>}<Link className="account-link" to="/profile" aria-label="Open your profile"><span className="avatar avatar-small">{initials}</span><span>{previewMode ? 'Preview Student' : 'My profile'}</span></Link></div>
+        </header>
+        <main id="main-content" className="main-content" tabIndex={-1}><Outlet /></main>
+      </div>
     </div>
   )
 }
