@@ -110,7 +110,7 @@ export default function Organisations() {
   if (!orgId) return <div className="page"><PageHeader title="Organisations" description="A shared space for the work you’re proud of." /><OrganisationHub /></div>
   return <div className="page">
     <Link className="button button-secondary organisation-back" to={backPath}><ArrowLeft size={17} />{groupId ? 'Back to groups' : fromManage && memberId ? 'Back to management' : isManage || memberId ? 'Back to organisation' : 'All organisations'}</Link>
-    {!groupId && <PageHeader title={isManage ? 'Manage ' + (org?.name || 'organisation') : selected ? selected.first_name + ' ' + selected.last_name : org?.name || 'Organisation'} description={isManage ? 'Groups, invitations and membership.' : memberId ? 'Projects and certificates shared with this organisation.' : 'Explore the people and work in your organisation.'}>
+    {!groupId && <PageHeader title={isManage ? 'Manage ' + (org?.name || 'Organisation') : selected ? selected.first_name + ' ' + selected.last_name : org?.name || 'Organisation'} description={isManage ? 'Groups, invitations and membership.' : memberId ? 'Projects and certificates shared with this organisation.' : 'Explore the people and work in your organisation.'}>
       {org && !isManage && !groupId && !memberId && ['owner', 'administrator'].includes(org.role) && <Link className="button button-secondary" to={'/organisations/' + orgId + '/manage'}><Settings2 size={17} />Manage organisation</Link>}
     </PageHeader>}
     {error && <div className="feedback feedback-error" role="alert"><span>{error}</span><button className="button button-text" onClick={() => setVersion(v => v + 1)}>Retry</button></div>}
