@@ -39,7 +39,7 @@ export async function organisationRequest(name, args = {}) {
     case 'organisation_groups':
       if (!org) throw new Error('Join this organisation to view its groups.')
       return (org.groups || []).map(item => ({
-        id: item.id, name: item.name, member_count: item.members.length,
+        id: item.id, name: item.name, description: item.description || '', member_count: item.members.length,
         my_role: item.members.find(member => member.student_id === previewUser.id)?.role || null,
         head_id: item.members.find(member => member.role === 'group_head')?.student_id || null,
         head_name: (() => { const head = item.members.find(member => member.role === 'group_head'); return head ? head.first_name + ' ' + head.last_name : '' })()
@@ -50,9 +50,14 @@ export async function organisationRequest(name, args = {}) {
       if (!head) throw new Error('Choose a Group Head from this organisation.')
       if (args.group_name.trim().length < 2 || args.group_name.trim().length > 80) throw new Error('Use a group name between 2 and 80 characters.')
       const id = crypto.randomUUID()
-      org.groups = [...(org.groups || []), { id, name: args.group_name.trim(), members: [{ ...head, role: 'group_head' }], shares: {} }]
+      if (args.group_description != null && (args.group_description.trim().length < 2 || args.group_description.trim().length > 600)) throw new Error('Use a description between 2 and 600 characters.')
+      org.groups = [...(org.groups || []), { id, name: args.group_name.trim(), description: args.group_description?.trim() || '', members: [{ ...head, role: 'group_head' }], shares: {} }]
       save(); return id
     }
+    case 'set_organisation_group_description':
+      if (!group || (!['owner', 'administrator'].includes(groupOrg.role) && !group.members.some(member => member.student_id === previewUser.id && member.role === 'group_head'))) throw new Error('Only organisation administrators and the Group Head can edit this description.')
+      if (args.group_description == null || args.group_description.trim().length < 2 || args.group_description.trim().length > 600) throw new Error('Use a description between 2 and 600 characters.')
+      group.description = args.group_description.trim(); save(); return
     case 'join_organisation_group':
       if (!groupOrg?.members.some(member => member.student_id === previewUser.id)) throw new Error('Join the organisation before joining this group.')
       if (!group.members.some(member => member.student_id === previewUser.id)) group.members.push(me)
@@ -95,7 +100,7 @@ export async function organisationRequest(name, args = {}) {
       groupOrg.groups = groupOrg.groups.filter(item => item.id !== args.group_id)
       save(); return
     case 'organisation_group_directory':
-      if (!group || (!group.members.some(member => member.student_id === previewUser.id) && !['owner', 'administrator'].includes(groupOrg.role))) throw new Error('Join this group to view its members.')
+      if (!group || !groupOrg.members.some(member => member.student_id === previewUser.id)) throw new Error('Join this organisation to view group members.')
       return group.members
     case 'set_group_shares':
       if (!group?.members.some(member => member.student_id === previewUser.id)) throw new Error('Join this group before sharing work.')
@@ -104,7 +109,7 @@ export async function organisationRequest(name, args = {}) {
       save(); return
     case 'group_portfolio': {
       if (!group?.members.some(member => member.student_id === args.target)) throw new Error('This student is not in the group.')
-      if (args.target !== previewUser.id && !['owner', 'administrator'].includes(groupOrg.role) && group.members.find(member => member.student_id === previewUser.id)?.role !== 'group_head') throw new Error('Only the Group Head and organisation administrators can view shared work.')
+      if (!groupOrg.members.some(member => member.student_id === previewUser.id)) throw new Error('Join this organisation to view group work.')
       const shared = group.shares[args.target] || { certificate_ids: [], project_ids: [] }
       return {
         certificates: previewCertificates.filter(item => shared.certificate_ids.includes(item.certificate_id)),

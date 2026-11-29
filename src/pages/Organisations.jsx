@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
-import { Copy, Download, ExternalLink, Settings2, Trash2, UserPlus, X } from 'lucide-react'
+import { Link, useLocation, useNavigate, useOutletContext, useParams } from 'react-router-dom'
+import { ArrowLeft, Copy, Download, ExternalLink, Settings2, Trash2, UserPlus, X } from 'lucide-react'
 import { Field, PageHeader } from '../components/UI'
 import OrganisationHub from '../components/OrganisationHub'
 import OrganisationGroups from '../components/OrganisationGroups'
@@ -12,7 +12,12 @@ import { useAuth } from '../contexts/AuthContext'
 export default function Organisations() {
   const { orgId, groupId, memberId } = useParams()
   const navigate = useNavigate()
-  const isManage = useLocation().pathname.replace(/\/$/, '').endsWith('/manage')
+  const { pathname, state } = useLocation()
+  const setOrganisationTrail = useOutletContext()
+  const isManage = pathname.replace(/\/$/, '').endsWith('/manage')
+  const fromManage = state?.from === 'manage'
+  const orgPath = '/organisations/' + orgId
+  const backPath = isManage ? orgPath : groupId || memberId ? fromManage ? orgPath + '/manage' : orgPath : '/organisations'
   const { user } = useAuth()
   const [org, setOrg] = useState(null)
   const [members, setMembers] = useState([])
@@ -29,6 +34,23 @@ export default function Organisations() {
   const [memberEmail, setMemberEmail] = useState('')
   const [memberRole, setMemberRole] = useState('member')
   const [deleteName, setDeleteName] = useState('')
+  const [groupTrail, setGroupTrail] = useState(null)
+  useEffect(() => {
+    const items = [{ name: 'Organisations', path: '/organisations' }]
+    if (orgId) items.push({ name: org?.id === orgId ? org.name : 'Organisation', path: '/organisations/' + orgId })
+    if (isManage) items.push({ name: 'Manage organisation' })
+    if (fromManage && (groupId || memberId)) items.push({ name: 'Manage organisation', path: orgPath + '/manage' })
+    if (groupId) {
+      items.push({ name: 'Groups', path: fromManage ? orgPath + '/manage' : orgPath })
+      items.push({ name: groupTrail?.id === groupId ? groupTrail.name : 'Group' })
+      if (groupTrail?.id === groupId && groupTrail.member) {
+        items[items.length - 1].back = groupTrail.back
+        items.push({ name: groupTrail.member })
+      }
+    }
+    if (memberId) items.push({ name: selected ? selected.first_name + ' ' + selected.last_name : 'Member info' })
+    setOrganisationTrail({ pathname, items })
+  }, [pathname, orgId, org?.id, org?.name, isManage, fromManage, orgPath, groupId, groupTrail, memberId, selected, setOrganisationTrail])
   useEffect(() => {
     if (!orgId) return
     let active = true
@@ -84,10 +106,10 @@ export default function Organisations() {
   }
   if (!orgId) return <div className="page"><PageHeader title="Organisations" description="A shared space for the work you’re proud of." /><OrganisationHub /></div>
   return <div className="page">
-    <Link className="button button-text" to={isManage || groupId || memberId ? '/organisations/' + orgId : '/organisations'}>{isManage || groupId || memberId ? 'Back to organisation' : 'All organisations'}</Link>
-    <PageHeader title={isManage ? 'Manage ' + (org?.name || 'organisation') : selected ? selected.first_name + ' ' + selected.last_name : org?.name || 'Organisation'} description={isManage ? 'Groups, invitations and membership.' : memberId ? 'Projects and certificates shared with this organisation.' : groupId ? 'A focused space for selected work.' : 'Explore the people and work in your organisation.'}>
+    <Link className="button button-secondary organisation-back" to={backPath}><ArrowLeft size={17} />{groupId ? 'Back to groups' : fromManage && memberId ? 'Back to management' : isManage || memberId ? 'Back to organisation' : 'All organisations'}</Link>
+    {!groupId && <PageHeader title={isManage ? 'Manage ' + (org?.name || 'organisation') : selected ? selected.first_name + ' ' + selected.last_name : org?.name || 'Organisation'} description={isManage ? 'Groups, invitations and membership.' : memberId ? 'Projects and certificates shared with this organisation.' : 'Explore the people and work in your organisation.'}>
       {org && !isManage && !groupId && !memberId && ['owner', 'administrator'].includes(org.role) && <Link className="button button-secondary" to={'/organisations/' + orgId + '/manage'}><Settings2 size={17} />Manage organisation</Link>}
-    </PageHeader>
+    </PageHeader>}
     {error && <div className="feedback feedback-error" role="alert"><span>{error}</span><button className="button button-text" onClick={() => setVersion(v => v + 1)}>Retry</button></div>}
     {notice && <p className="feedback" role="status">{notice}</p>}
     {loading ? <p role="status">Loading organisation…</p> : !org ? <p className="field-hint">Join this organisation to view its members.</p> : isManage && !['owner', 'administrator'].includes(org.role) ? <p className="field-hint">Only organisation owners and administrators can manage this space.</p> : <>
@@ -103,10 +125,10 @@ export default function Organisations() {
         {org.invite_code && <div className="organisation-invite"><div><strong>Invite code</strong><p>Share this code so students can join themselves.</p></div><code>{org.invite_code}</code><button className="button button-secondary" onClick={async () => { try { await navigator.clipboard.writeText(org.invite_code); setNotice('Invite code copied.') } catch { setError('Copy failed. Your invite code is ' + org.invite_code) } }}><Copy size={16} />Copy</button><button className="button button-text" disabled={busy} onClick={() => { if (confirm('Reset the invite code? The previous code will stop working.')) action('rotate_organisation_invite', { org_id: orgId }) }}>Reset code</button></div>}
         {org.role === 'owner' && <div className="organisation-delete"><div><h3>Delete organisation</h3><p>This removes the shared space and all memberships. Members’ own projects and certificates stay in their accounts.</p></div><Field label="Type the organisation name to confirm"><input value={deleteName} onChange={e => setDeleteName(e.target.value)} autoComplete="off" /></Field><button className="button button-danger" disabled={busy || deleteName !== org.name} onClick={deleteOrganisation}><Trash2 size={16} />Delete organisation</button></div>}
       </section>}
-      {!isManage && !memberId && <OrganisationGroups key={groupId || 'overview'} orgId={orgId} orgRole={org.role} members={members} userId={user.id} mode={groupId ? 'detail' : 'overview'} groupId={groupId} />}
+      {!isManage && !memberId && <OrganisationGroups key={groupId || 'overview'} orgId={orgId} orgName={org.name} orgRole={org.role} members={members} userId={user.id} mode={groupId ? 'detail' : 'overview'} groupId={groupId} onTrailChange={setGroupTrail} />}
       {!groupId && !memberId && <><div className="collection-heading"><h2>{isManage ? 'Manage members' : 'Organisation members'}</h2><span>{isManage ? 'Change roles or remove members.' : 'Full portfolios shared with the organisation.'}</span></div>
       <div className="member-list">{members.map(member => <article className="member-row" key={member.student_id}>
-        <Link className="member-profile-link" to={'/organisations/' + orgId + '/members/' + member.student_id}><span className="avatar avatar-small">{member.first_name[0]}{member.last_name[0]}</span><span><strong>{member.first_name} {member.last_name}</strong><small>{member.department || 'Student'}</small></span></Link>
+        <Link className="member-profile-link" to={'/organisations/' + orgId + '/members/' + member.student_id} state={isManage ? { from: 'manage' } : undefined}><span className="avatar avatar-small">{member.first_name[0]}{member.last_name[0]}</span><span><strong>{member.first_name} {member.last_name}</strong><small>{member.department || 'Student'}</small></span></Link>
         <span className="tag">{member.role}</span>
         {isManage && org.role === 'owner' && member.role !== 'owner' && <select aria-label={'Role for ' + member.first_name + ' ' + member.last_name} disabled={busy} value={member.role} onChange={e => action('manage_organisation_member', { org_id: orgId, target: member.student_id, new_role: e.target.value })}><option value="member">Member</option><option value="administrator">Administrator</option></select>}
         {isManage && (org.role === 'owner' || (org.role === 'administrator' && member.role === 'member')) && member.student_id !== user.id && member.role !== 'owner' && <button className="icon-button danger" disabled={busy} aria-label={'Remove ' + member.first_name} onClick={() => { if (confirm('Remove this member from the organisation?')) action('manage_organisation_member', { org_id: orgId, target: member.student_id, new_role: null }) }}><X size={17} /></button>}
