@@ -4,6 +4,7 @@ import Layout from './components/Layout'
 import Dashboard from './pages/Dashboard'
 import Login from './pages/Login'
 import Register from './pages/Register'
+import ResetPassword from './pages/ResetPassword'
 import Certificates from './pages/Certificates'
 import Projects from './pages/Projects'
 import Profile from './pages/Profile'
@@ -11,7 +12,8 @@ import Organisations from './pages/Organisations'
 import { previewMode } from './lib/preview'
 
 const ProtectedRoute = ({ children }) => {
-  const { user } = useAuth()
+  const { user, isPasswordRecovery } = useAuth()
+  if (isPasswordRecovery) return <Navigate to="/reset-password" replace />
   if (!user) return <Navigate to="/login" />
   return children
 }
@@ -22,6 +24,8 @@ function App() {
       <Router>
         <Routes>
           <Route path="/login" element={previewMode ? <Navigate to="/" replace /> : <Login />} />
+          <Route path="/forgot-password" element={previewMode ? <Navigate to="/" replace /> : <Navigate to="/login?mode=forgot" replace />} />
+          <Route path="/reset-password" element={previewMode ? <Navigate to="/" replace /> : <ResetPassword />} />
           <Route path="/register" element={previewMode ? <Navigate to="/" replace /> : <Register />} />
           <Route path="/" element={previewMode ? <Layout /> : (
             <ProtectedRoute>
