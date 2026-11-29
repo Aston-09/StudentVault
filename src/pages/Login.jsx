@@ -46,7 +46,7 @@ export default function Login() {
     setNotice('')
     const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
     if (error) setError(error.message)
-    else navigate(orgAction ? '/organisations?action=' + orgAction : '/')
+    else navigate(orgAction === 'create' ? '/organisations/register' : orgAction ? '/organisations?action=' + orgAction : '/')
     setLoading(false)
   }
 

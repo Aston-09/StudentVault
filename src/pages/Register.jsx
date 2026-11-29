@@ -57,7 +57,8 @@ export default function Register() {
       if (dbError) {
         setError(dbError.message)
       } else {
-        navigate(['create', 'join'].includes(params.get('action')) ? '/organisations?action=' + params.get('action') : '/')
+        const action = params.get('action')
+        navigate(action === 'create' ? '/organisations/register' : action === 'join' ? '/organisations?action=join' : '/')
       }
     }
     setLoading(false)

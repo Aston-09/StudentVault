@@ -9,6 +9,12 @@ import Certificates from './pages/Certificates'
 import Projects from './pages/Projects'
 import Profile from './pages/Profile'
 import Organisations from './pages/Organisations'
+import OrganisationRegister from './pages/OrganisationRegister'
+import OrganisationProfile from './pages/OrganisationProfile'
+import DomainVerification from './pages/DomainVerification'
+import IdentityVerification from './pages/IdentityVerification'
+import VerificationStatus from './pages/VerificationStatus'
+import AdminVerifications from './pages/AdminVerifications'
 import { previewMode } from './lib/preview'
 
 const ProtectedRoute = ({ children }) => {
@@ -37,10 +43,16 @@ function App() {
             <Route path="projects" element={<Projects />} />
             <Route path="profile" element={<Profile />} />
             <Route path="organisations" element={<Organisations />} />
+            <Route path="organisations/register" element={<OrganisationRegister />} />
             <Route path="organisations/:orgId" element={<Organisations />} />
             <Route path="organisations/:orgId/manage" element={<Organisations />} />
             <Route path="organisations/:orgId/groups/:groupId" element={<Organisations />} />
             <Route path="organisations/:orgId/members/:memberId" element={<Organisations />} />
+            <Route path="organisations/:orgId/profile" element={<OrganisationProfile />} />
+            <Route path="organisations/:orgId/verify-domain" element={<DomainVerification />} />
+            <Route path="organisations/:orgId/verify-identity" element={<IdentityVerification />} />
+            <Route path="organisations/:orgId/verification-status" element={<VerificationStatus />} />
+            <Route path="admin/verifications" element={<AdminVerifications />} />
           </Route>
         </Routes>
       </Router>

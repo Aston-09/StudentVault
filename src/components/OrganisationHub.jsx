@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Building2, Plus, Users } from 'lucide-react'
 import { Field } from './UI'
+import { VerificationBadge } from './VerificationBadge'
+import { formatOrgType } from '../lib/domain'
 import { organisationRequest } from '../lib/organisations'
 import { previewMode } from '../lib/preview'
 
@@ -12,8 +14,7 @@ export default function OrganisationHub({ compact = false }) {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [searchParams] = useSearchParams()
-  const [mode, setMode] = useState(['create', 'join'].includes(searchParams.get('action')) ? searchParams.get('action') : '')
-  const [name, setName] = useState('')
+  const [joinOpen, setJoinOpen] = useState(searchParams.get('action') === 'join')
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
   async function load() {
@@ -31,12 +32,12 @@ export default function OrganisationHub({ compact = false }) {
       await load(); setNotice(accept ? 'You’ve joined the organisation.' : 'Invitation declined.')
     } catch (e) { setError(e.message) } finally { setBusy(false) }
   }
-  async function submit(event) {
+  async function submitJoin(event) {
     event.preventDefault(); setBusy(true); setError(''); setNotice('')
     try {
-      await organisationRequest(mode === 'create' ? 'create_organisation' : 'join_organisation', mode === 'create' ? { org_name: name } : { code })
-      setMode(''); setName(''); setCode(''); await load()
-      setNotice(mode === 'create' ? 'Your organisation is ready.' : 'You’ve joined the organisation.')
+      await organisationRequest('join_organisation', { code })
+      setJoinOpen(false); setCode(''); await load()
+      setNotice('You’ve joined the organisation.')
     } catch (e) { setError(e.message) } finally { setBusy(false) }
   }
   return <section className="organisation-hub" aria-label="Organisations">
@@ -47,20 +48,20 @@ export default function OrganisationHub({ compact = false }) {
     <div className="organisation-grid">
       <div className="panel organisation-panel">
         <Building2 size={24} strokeWidth={1.4} /><h3>Your organisation</h3>
-        {loading ? <p role="status">Loading organisations…</p> : orgs.length ? <ul className="organisation-list">{orgs.map(org => <li key={org.id}><Link className="organisation-list-main" to={'/organisations/' + org.id}><span>{org.name}<small>{org.member_count} {org.member_count === 1 ? 'member' : 'members'}</small></span><span className="tag">{org.role}</span></Link>{['owner', 'administrator'].includes(org.role) && <Link className="organisation-manage-link" to={'/organisations/' + org.id + '/manage'} aria-label={'Manage ' + org.name}>Manage</Link>}</li>)}</ul> : <p>Create a shared space for your class, club, or team.</p>}
-        <button className="button button-secondary" onClick={() => { setMode('create'); setNotice('') }} aria-expanded={mode === 'create'}><Plus size={16} />Create organisation</button>
+        {loading ? <p role="status">Loading organisations…</p> : orgs.length ? <ul className="organisation-list">{orgs.map(org => <li key={org.id}><Link className="organisation-list-main" to={'/organisations/' + org.id}><span>{org.name}<small>{org.organisation_type ? `${formatOrgType(org.organisation_type)} · ` : ''}{org.website_domain ? `${org.website_domain} · ` : ''}{org.member_count} {org.member_count === 1 ? 'member' : 'members'}</small></span><span className="org-list-badges"><VerificationBadge status={org.verification_status} size="small" /><span className="tag">{org.role}</span></span></Link>{['owner', 'administrator'].includes(org.role) && <Link className="organisation-manage-link" to={'/organisations/' + org.id + '/manage'} aria-label={'Manage ' + org.name}>Manage</Link>}</li>)}</ul> : <p>Register an official College / University or Company space.</p>}
+        <Link className="button button-secondary" to="/organisations/register"><Plus size={16} />Register organisation</Link>
       </div>
       <div className="panel organisation-panel">
-        <Users size={24} strokeWidth={1.4} /><h3>Join an organisation</h3><p>Find your people. Explore their projects and celebrate their achievements.</p>
-        <button className="button button-secondary" onClick={() => { setMode('join'); setNotice('') }} aria-expanded={mode === 'join'}>Enter invite code</button>
+        <Users size={24} strokeWidth={1.4} /><h3>Join an organisation</h3><p>Connect with your college or company using an invite code to share your portfolio.</p>
+        <button className="button button-secondary" onClick={() => { setJoinOpen(v => !v); setNotice('') }} aria-expanded={joinOpen}>Enter invite code</button>
         {previewMode && <span className="field-hint">Try the sample code: studentvault-demo</span>}
       </div>
     </div>
-    {mode && <form className="panel form-panel organisation-form" onSubmit={submit}>
-      <h3>{mode === 'create' ? 'Create your organisation' : 'Join your organisation'}</h3>
+    {joinOpen && <form className="panel form-panel organisation-form" onSubmit={submitJoin}>
+      <h3>Join your organisation</h3>
       <p className="sharing-notice">Members of the same organisation can view each other’s profile name, department, projects, certificates, and attached files. Email addresses and phone numbers stay private.</p>
-      {mode === 'create' ? <Field label="Organisation name"><input autoFocus required minLength={2} maxLength={80} value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Design Society" /></Field> : <Field label="Invite code"><input autoFocus required maxLength={64} value={code} onChange={e => setCode(e.target.value)} placeholder="Ask an owner or administrator for a code" /></Field>}
-      <div className="form-actions"><button type="button" disabled={busy} className="button button-secondary" onClick={() => setMode('')}>Cancel</button><button className="button button-primary" disabled={busy}>{busy ? 'Please wait…' : mode === 'create' ? 'Create organisation' : 'Join organisation'}</button></div>
+      <Field label="Invite code"><input autoFocus required maxLength={64} value={code} onChange={e => setCode(e.target.value)} placeholder="Ask an owner or administrator for a code" /></Field>
+      <div className="form-actions"><button type="button" disabled={busy} className="button button-secondary" onClick={() => setJoinOpen(false)}>Cancel</button><button className="button button-primary" disabled={busy}>{busy ? 'Please wait…' : 'Join organisation'}</button></div>
     </form>}
   </section>
 }

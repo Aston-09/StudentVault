@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useOutletContext, useParams } from 'react-router-dom'
-import { ArrowLeft, Copy, Download, ExternalLink, Settings2, Trash2, UserPlus, X } from 'lucide-react'
+import { ArrowLeft, Building2, Copy, Download, ExternalLink, FileCheck2, Globe, Settings2, ShieldCheck, Trash2, UserPlus, X } from 'lucide-react'
 import { Field, PageHeader } from '../components/UI'
 import OrganisationHub from '../components/OrganisationHub'
 import OrganisationGroups from '../components/OrganisationGroups'
+import { DomainStatusBadge, IdentityStatusBadge, VerificationBadge } from '../components/VerificationBadge'
+import { formatOrgType } from '../lib/domain'
 import { organisationRequest } from '../lib/organisations'
 import { supabase } from '../lib/supabase'
 import { previewMode } from '../lib/preview'
@@ -113,9 +115,55 @@ export default function Organisations() {
     {error && <div className="feedback feedback-error" role="alert"><span>{error}</span><button className="button button-text" onClick={() => setVersion(v => v + 1)}>Retry</button></div>}
     {notice && <p className="feedback" role="status">{notice}</p>}
     {loading ? <p role="status">Loading organisation…</p> : !org ? <p className="field-hint">Join this organisation to view its members.</p> : isManage && !['owner', 'administrator'].includes(org.role) ? <p className="field-hint">Only organisation owners and administrators can manage this space.</p> : <>
-      {!isManage && !groupId && !memberId && <div className="organisation-toolbar"><span className="tag">Your role: {org.role}</span>
-        {org.role !== 'owner' && <button className="button button-text" disabled={busy} onClick={async () => { if (confirm('Leave this organisation? Its members will no longer have access through this organisation.') && await action('manage_organisation_member', { org_id: orgId, target: user.id, new_role: null })) navigate('/organisations', { replace: true }) }}>Leave organisation</button>}
-      </div>}
+      {!isManage && !groupId && !memberId && (
+        <>
+          <div className="organisation-toolbar">
+            <VerificationBadge status={org.verification_status} />
+            {org.organisation_type && <span className="tag">{formatOrgType(org.organisation_type)}</span>}
+            {org.website_domain && <span className="tag">{org.website_domain}</span>}
+            <span className="tag">Your role: {org.role}</span>
+            <Link className="button button-text" to={`/organisations/${orgId}/profile`}>
+              <Building2 size={15} />
+              Organisation profile
+            </Link>
+            <Link className="button button-text" to={`/organisations/${orgId}/verification-status`}>
+              <ShieldCheck size={15} />
+              Verification status
+            </Link>
+            {org.role !== 'owner' && <button className="button button-text" disabled={busy} onClick={async () => { if (confirm('Leave this organisation? Its members will no longer have access through this organisation.') && await action('manage_organisation_member', { org_id: orgId, target: user.id, new_role: null })) navigate('/organisations', { replace: true }) }}>Leave organisation</button>}
+          </div>
+          {['owner', 'administrator'].includes(org.role) && (
+            <section className="organisation-grid org-verification-cards" aria-label="Verification controls">
+              <div className="panel organisation-panel">
+                <Globe size={22} strokeWidth={1.4} />
+                <h3>Domain ownership</h3>
+                <p>
+                  {org.website_domain
+                    ? <>Official domain: <code>{org.website_domain}</code></>
+                    : 'Add your official domain and verify DNS TXT ownership.'}
+                </p>
+                <DomainStatusBadge status={org.domain_status} />
+                <Link className="button button-secondary" to={`/organisations/${orgId}/verify-domain`}>
+                  {org.domain_verified ? 'Domain settings' : 'Verify domain'}
+                </Link>
+              </div>
+              <div className="panel organisation-panel">
+                <FileCheck2 size={22} strokeWidth={1.4} />
+                <h3>Identity verification</h3>
+                <p>Submit official institutional or company registration documents for Student Vault review.</p>
+                <IdentityStatusBadge status={org.identity_status} />
+                <Link className="button button-secondary" to={`/organisations/${orgId}/verify-identity`}>
+                  {org.identity_status === 'rejected'
+                    ? 'Resubmit identity'
+                    : org.identity_status === 'not_submitted'
+                      ? 'Submit identity'
+                      : 'View identity review'}
+                </Link>
+              </div>
+            </section>
+          )}
+        </>
+      )}
       {isManage && <OrganisationGroups key={'manage-' + orgId} orgId={orgId} orgRole={org.role} members={members} userId={user.id} mode="manage" />}
       {isManage && <section id="organisation-management" className="panel organisation-management" aria-label="Manage organisation">
         <div className="collection-heading"><h2>Manage organisation</h2><span>Invite and organise your people.</span></div>

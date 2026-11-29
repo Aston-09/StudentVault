@@ -1,5 +1,6 @@
 import { supabase } from './supabase'
 import { previewMode, previewUser, previewCertificates, previewProjects } from './preview'
+import { normalizeDomain } from './domain'
 
 const key = 'studentvault:organisations-preview'
 function readPreview() {
@@ -9,30 +10,268 @@ const demoMembers = [
   { student_id: 'demo-ava', first_name: 'Ava', last_name: 'Shah', department: 'Design', role: 'owner' },
   { student_id: 'demo-arjun', first_name: 'Arjun', last_name: 'Rao', department: 'Computer Science', role: 'member' },
 ]
+
+export async function invokeVerificationFunction(fnName, body) {
+  if (previewMode) {
+    return previewEdgeFunction(fnName, body)
+  }
+  const { data, error } = await supabase.functions.invoke(fnName, { body })
+  if (error) {
+    let message = error.message || 'Verification request failed.'
+    if (error.context && typeof error.context.json === 'function') {
+      try {
+        const parsed = await error.context.json()
+        if (parsed?.error) message = parsed.error
+        else if (parsed?.message) message = parsed.message
+      } catch {
+        // Keep fallback error message
+      }
+    }
+    throw new Error(message)
+  }
+  return data
+}
+
+export async function getOrganisationFileUrl(path, expiresSeconds = 120) {
+  if (!path) return ''
+  if (/^https?:\/\//i.test(path)) return path
+  if (previewMode) return ''
+  const { data, error } = await supabase.storage
+    .from('organisation-files')
+    .createSignedUrl(path, expiresSeconds)
+  if (error) throw error
+  return data.signedUrl
+}
+
+function recomputePreviewStatus(org) {
+  if (org.verification_status === 'suspended') return 'suspended'
+  if (org.domain_verified && org.identity_status === 'approved') return 'verified'
+  if (org.identity_status === 'rejected') return 'rejected'
+  if (org.domain_status === 'pending' || org.identity_status === 'pending_review' || org.domain_verified || org.identity_status === 'approved') {
+    return 'pending'
+  }
+  return 'unverified'
+}
+
+function previewEdgeFunction(fnName, body) {
+  const orgs = readPreview()
+  const org = orgs.find(item => item.id === body.organisationId)
+  if (!org) throw new Error('Organisation not found.')
+  const normDomain = normalizeDomain(body.domain)
+
+  if (fnName === 'generate-domain-token') {
+    const claimed = orgs.find(other => other.id !== org.id && other.domain_verified && other.website_domain === normDomain)
+    if (claimed) throw new Error('This domain is already verified by another organisation.')
+    const tokenValue = `studentvault-verify=sv_preview_${crypto.randomUUID().replaceAll('-', '').slice(0, 16)}`
+    const expiresAt = new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString()
+    org.website_domain = normDomain
+    org.domain_status = 'pending'
+    org.domain_verified = false
+    org.preview_txt_value = tokenValue
+    org.domain_verifications = [
+      {
+        verification_id: crypto.randomUUID(),
+        domain: normDomain,
+        verification_method: 'dns_txt',
+        status: 'pending',
+        expires_at: expiresAt,
+        created_at: new Date().toISOString(),
+      },
+      ...(org.domain_verifications || []).map(v => v.status === 'pending' ? { ...v, status: 'superseded' } : v),
+    ]
+    org.verification_status = recomputePreviewStatus(org)
+    sessionStorage.setItem(key, JSON.stringify(orgs))
+    return {
+      verificationId: org.domain_verifications[0].verification_id,
+      domain: normDomain,
+      recordType: 'TXT',
+      host: '@',
+      value: tokenValue,
+      expiresAt,
+      status: 'pending',
+    }
+  }
+
+  if (fnName === 'verify-domain-dns') {
+    return {
+      verified: false,
+      status: 'pending',
+      message: 'Verification record not found. Please check your DNS settings. DNS changes can take time to propagate. (Live DNS checks require Supabase Edge Functions.)',
+    }
+  }
+
+  throw new Error('Unknown verification function')
+}
+
 export async function organisationRequest(name, args = {}) {
   if (!previewMode) {
     const { data, error } = await supabase.rpc(name, args)
-    if (error) throw new Error(error.code === 'PGRST202' ? 'Organisations need the database migration. See the setup instructions in README.' : error.message)
+    if (error) {
+      throw new Error(
+        error.code === 'PGRST202'
+          ? 'Organisations need the database migration. See the setup instructions in README.'
+          : error.message
+      )
+    }
     return data
   }
+
   const orgs = readPreview()
-  const org = orgs.find(item => item.id === args.org_id)
+  const org = orgs.find(item => item.id === (args.org_id || args.p_org_id))
   const groupOrg = orgs.find(item => item.groups?.some(group => group.id === args.group_id))
   const group = groupOrg?.groups.find(item => item.id === args.group_id)
   const me = { student_id: previewUser.id, first_name: 'Preview', last_name: 'Student', department: 'Computer Science', role: 'member' }
   const save = () => sessionStorage.setItem(key, JSON.stringify(orgs))
+
   switch (name) {
-    case 'my_organisations': return orgs.map(item => ({ ...item, member_count: item.members.length }))
+    case 'am_i_platform_admin':
+      return false
+    case 'my_organisations':
+      return orgs.map(item => ({
+        ...item,
+        verification_status: item.verification_status || 'unverified',
+        domain_status: item.domain_status || 'not_verified',
+        domain_verified: Boolean(item.domain_verified),
+        identity_status: item.identity_status || 'not_submitted',
+        member_count: item.members.length,
+      }))
     case 'create_organisation': {
       const id = crypto.randomUUID()
-      orgs.push({ id, name: args.org_name.trim(), role: 'owner', invite_code: crypto.randomUUID().replaceAll('-', ''), members: [{ ...me, role: 'owner' }] })
-      sessionStorage.setItem(key, JSON.stringify(orgs)); return id
+      orgs.push({
+        id,
+        name: args.org_name.trim(),
+        role: 'owner',
+        verification_status: 'unverified',
+        domain_status: 'not_verified',
+        domain_verified: false,
+        identity_status: 'not_submitted',
+        invite_code: crypto.randomUUID().replaceAll('-', ''),
+        members: [{ ...me, role: 'owner' }],
+      })
+      save()
+      return id
+    }
+    case 'register_organisation': {
+      const id = crypto.randomUUID()
+      const domain = normalizeDomain(args.p_website_domain || args.p_website_url)
+      orgs.push({
+        id,
+        name: args.p_name.trim(),
+        organisation_type: args.p_type,
+        official_email: args.p_official_email.trim().toLowerCase(),
+        website_url: args.p_website_url.trim(),
+        website_domain: domain,
+        address: args.p_address.trim(),
+        description: args.p_description || '',
+        logo_url: args.p_logo_url || null,
+        institution_name: args.p_institution_name || null,
+        affiliation_info: args.p_affiliation_info || null,
+        registered_company_name: args.p_registered_company_name || null,
+        company_registration_id: args.p_company_registration_id || null,
+        registered_address: args.p_registered_address || null,
+        verification_status: 'unverified',
+        domain_status: 'not_verified',
+        domain_verified: false,
+        identity_status: 'not_submitted',
+        created_at: new Date().toISOString(),
+        role: 'owner',
+        invite_code: crypto.randomUUID().replaceAll('-', ''),
+        members: [{ ...me, role: 'owner' }],
+        domain_verifications: [],
+        identity_requests: [],
+      })
+      save()
+      return id
+    }
+    case 'organisation_details':
+      if (!org) throw new Error('Organisation not found.')
+      return {
+        ...org,
+        verification_status: org.verification_status || 'unverified',
+        domain_status: org.domain_status || 'not_verified',
+        domain_verified: Boolean(org.domain_verified),
+        identity_status: org.identity_status || 'not_submitted',
+      }
+    case 'verification_overview':
+      if (!org) throw new Error('Organisation not found.')
+      return {
+        organisation: {
+          ...org,
+          verification_status: org.verification_status || 'unverified',
+          domain_status: org.domain_status || 'not_verified',
+          domain_verified: Boolean(org.domain_verified),
+          identity_status: org.identity_status || 'not_submitted',
+        },
+        domain_verifications: org.domain_verifications || [],
+        identity_requests: org.identity_requests || [],
+      }
+    case 'submit_identity_verification': {
+      if (!org) throw new Error('Organisation not found.')
+      const req = {
+        request_id: crypto.randomUUID(),
+        verification_mode: args.p_mode || 'standard',
+        proof_file_path: args.p_proof_file_path || null,
+        supporting_url: args.p_supporting_url || null,
+        registration_reference: args.p_registration_reference || null,
+        evidence_notes: args.p_evidence_notes || null,
+        identity_status: 'pending_review',
+        admin_notes: null,
+        submitted_at: new Date().toISOString(),
+        reviewed_at: null,
+      }
+      org.identity_requests = [req, ...(org.identity_requests || [])]
+      org.identity_status = 'pending_review'
+      org.verification_status = recomputePreviewStatus(org)
+      save()
+      return req.request_id
+    }
+    case 'update_organisation_profile': {
+      if (!org || org.role !== 'owner') throw new Error('Only the organisation owner can update organisation details.')
+      const nextDomain = args.p_website_domain ? normalizeDomain(args.p_website_domain) : org.website_domain
+      const domainChanged = nextDomain !== org.website_domain
+      Object.assign(org, {
+        name: args.p_name?.trim() || org.name,
+        official_email: args.p_official_email?.trim().toLowerCase() || org.official_email,
+        website_url: args.p_website_url?.trim() || org.website_url,
+        website_domain: nextDomain,
+        address: args.p_address?.trim() || org.address,
+        description: args.p_description ?? org.description,
+        institution_name: args.p_institution_name ?? org.institution_name,
+        affiliation_info: args.p_affiliation_info ?? org.affiliation_info,
+        registered_company_name: args.p_registered_company_name ?? org.registered_company_name,
+        company_registration_id: args.p_company_registration_id ?? org.company_registration_id,
+        registered_address: args.p_registered_address ?? org.registered_address,
+      })
+      if (domainChanged) {
+        org.domain_verified = false
+        org.domain_status = 'not_verified'
+        org.domain_verified_at = null
+        org.verification_status = recomputePreviewStatus(org)
+      }
+      save()
+      return
     }
     case 'join_organisation': {
       if (args.code.trim().toLowerCase() !== 'studentvault-demo') throw new Error('Try studentvault-demo to join the sample organisation.')
       let demo = orgs.find(item => item.id === 'demo-campus')
-      if (!demo) { demo = { id: 'demo-campus', name: 'Campus Collective', role: 'member', members: [...demoMembers, me] }; orgs.push(demo) }
-      sessionStorage.setItem(key, JSON.stringify(orgs)); return demo.id
+      if (!demo) {
+        demo = {
+          id: 'demo-campus',
+          name: 'Campus Collective University',
+          organisation_type: 'college',
+          website_domain: 'campuscollective.edu',
+          website_url: 'https://campuscollective.edu',
+          verification_status: 'verified',
+          domain_status: 'verified',
+          domain_verified: true,
+          identity_status: 'approved',
+          role: 'member',
+          members: [...demoMembers, me],
+        }
+        orgs.push(demo)
+      }
+      save()
+      return demo.id
     }
     case 'organisation_directory': return org?.members || []
     case 'member_portfolio': return { certificates: previewCertificates, projects: previewProjects.map(p => ({ ...p, technologies: p.tech_uses.map(t => t.technology_name) })) }
@@ -162,7 +401,7 @@ export async function organisationRequest(name, args = {}) {
       return
     case 'rotate_organisation_invite':
       org.invite_code = crypto.randomUUID().replaceAll('-', '')
-      sessionStorage.setItem(key, JSON.stringify(orgs)); return
+      save(); return
     default: throw new Error('Unknown organisation action')
   }
 }

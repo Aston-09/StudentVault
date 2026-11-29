@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Outlet, NavLink, Link, useLocation } from 'react-router-dom'
-import { GraduationCap, House, Award, FolderOpen, UserRound, LogOut, ChevronRight, Building2 } from 'lucide-react'
+import { GraduationCap, House, Award, FolderOpen, UserRound, LogOut, ChevronRight, Building2, ShieldCheck } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { previewMode } from '../lib/preview'
 import { useAuth } from '../contexts/AuthContext'
@@ -14,11 +14,16 @@ const navItems = [
 ]
 
 export default function Layout() {
-  const { user } = useAuth()
+  const { user, isPlatformAdmin } = useAuth()
   const { pathname } = useLocation()
   const [organisationTrail, setOrganisationTrail] = useState(null)
-  const currentPage = navItems.find(item => item.path === pathname || (item.path === '/organisations' && pathname.startsWith('/organisations/')))?.name || 'Workspace'
-  const breadcrumb = organisationTrail?.pathname === pathname ? organisationTrail.items : [{ name: currentPage, path: pathname === '/' ? null : navItems.find(item => item.name === currentPage)?.path }]
+  const allNavItems = isPlatformAdmin
+    ? [...navItems, { name: 'Admin Review', path: '/admin/verifications', icon: ShieldCheck }]
+    : navItems
+  const currentPage = allNavItems.find(item => item.path === pathname || (item.path === '/organisations' && pathname.startsWith('/organisations/')))?.name || 'Workspace'
+  const breadcrumb = organisationTrail?.pathname === pathname
+    ? organisationTrail.items
+    : [{ name: currentPage, path: pathname === '/' ? null : allNavItems.find(item => item.name === currentPage)?.path }]
   const initials = previewMode ? 'PS' : (user?.user_metadata?.first_name?.[0] || user?.email?.[0] || 'S').toUpperCase()
 
   return (
@@ -27,7 +32,7 @@ export default function Layout() {
       <aside className="sidebar">
         <Link to="/" className="brand"><GraduationCap size={29} strokeWidth={1.5} /><span>Student Vault<span className="brand-caption">Your academic portfolio</span></span></Link>
         <nav aria-label="Main navigation" className="main-nav">
-          {navItems.map(({ name, path, icon: Icon }) => (
+          {allNavItems.map(({ name, path, icon: Icon }) => (
             <NavLink key={path} end={path === '/'} to={path} className={({ isActive }) => `nav-link ${isActive ? 'is-active' : ''}`}>
               <Icon size={19} strokeWidth={1.6} /><span>{name}</span>
             </NavLink>
