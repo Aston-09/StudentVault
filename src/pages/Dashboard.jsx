@@ -2,15 +2,12 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Award, FolderOpen, Plus } from 'lucide-react'
 import OrganisationHub from '../components/OrganisationHub'
-import { SceneryToggle } from '../components/Scenery'
-import { useSceneryMotion } from '../lib/useSceneryMotion'
 import { useAuth } from '../contexts/AuthContext'
 import { supabase } from '../lib/supabase'
 import { previewMode, previewCertificates, previewProjects } from '../lib/preview'
 
 export default function Dashboard() {
   const { user } = useAuth()
-  const { paused, toggle } = useSceneryMotion()
   const [vault, setVault] = useState(previewMode ? {
     certificates: [...previewCertificates].reverse(), projects: [...previewProjects].reverse(),
     certCount: previewCertificates.length, projectCount: previewProjects.length,
@@ -43,20 +40,20 @@ export default function Dashboard() {
   }, [user, attempt])
 
   const collections = [
-    { title: 'Certificates', path: '/certificates', icon: Award, count: vault.certCount, records: vault.certificates, action: 'Add certificate', description: 'The milestones you’ve earned.', empty: 'Your first achievement belongs here.' },
-    { title: 'Projects', path: '/projects', icon: FolderOpen, count: vault.projectCount, records: vault.projects, action: 'Add project', description: 'The ideas you’ve made real.', empty: 'Give your next idea a home.' },
+    { title: 'Certificates', path: '/certificates', icon: Award, artwork: '/artwork/collection-certificate.svg', count: vault.certCount, records: vault.certificates, action: 'Add certificate', description: 'The milestones you’ve earned.', empty: 'Your first achievement belongs here.' },
+    { title: 'Projects', path: '/projects', icon: FolderOpen, artwork: '/artwork/collection-project.svg', count: vault.projectCount, records: vault.projects, action: 'Add project', description: 'The ideas you’ve made real.', empty: 'Give your next idea a home.' },
   ]
 
   return (
     <div className="page dashboard-page">
-      <section className="dashboard-intro" data-paused={paused}>
+      <section className="dashboard-intro">
         <div className="intro-copy"><h1>Your work,<br />coming together.</h1><p>Every project. Every achievement.<br />A collection that grows with you.</p></div>
         <img src="/artwork/campus-hd.webp" alt="" width={2172} height={724} decoding="async" />
-      <div className="intro-motion"><SceneryToggle paused={paused} onToggle={toggle} /></div>
       </section>
       <div className="collection-heading"><h2>Your collections</h2><span>Room for everything you’re becoming.</span></div>
       {error ? <div className="feedback feedback-error" role="alert"><span>Your collections couldn’t be loaded.</span><button className="button button-secondary" onClick={() => setAttempt(value => value + 1)}>Try again</button></div> : <div className="collection-grid" aria-busy={loading}>
-        {collections.map(({ title, path, icon: Icon, count, records, action, description, empty }) => <section className="collection" key={path}>
+        {collections.map(({ title, path, icon: Icon, artwork, count, records, action, description, empty }) => <section className="collection" key={path}>
+          <img className="collection-art" src={artwork} alt="" aria-hidden="true" />
           <div className="collection-top"><Icon size={24} strokeWidth={1.4} /><span className="collection-count">{loading ? '…' : `${count} ${title.toLowerCase()}`}</span></div>
           <h3><Link to={path}>{title}</Link></h3><p className="collection-description">{description}</p>
           <div className="collection-records">
