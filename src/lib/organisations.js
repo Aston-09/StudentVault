@@ -124,6 +124,15 @@ export async function organisationRequest(name, args = {}) {
   const save = () => sessionStorage.setItem(key, JSON.stringify(orgs))
 
   switch (name) {
+    case 'search_organisations':
+      return [
+        { id: 'demo-campus', name: 'Campus Collective University', verification_status: 'verified', member_count: orgs.find(item => item.id === 'demo-campus')?.members.length || demoMembers.length },
+        ...orgs.filter(item => item.id !== 'demo-campus').map(item => ({ id: item.id, name: item.name, verification_status: item.verification_status || 'unverified', member_count: item.members.length })),
+      ].filter(item => item.name.toLowerCase().includes(args.search_name.trim().toLowerCase()))
+    case 'join_organisation_by_id':
+      if (args.org_id === 'demo-campus') return organisationRequest('join_organisation', { code: 'studentvault-demo' })
+      if (orgs.some(item => item.id === args.org_id)) return args.org_id
+      throw new Error('Organisation not found.')
     case 'am_i_platform_admin':
       return false
     case 'my_organisations':

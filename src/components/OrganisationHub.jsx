@@ -6,6 +6,7 @@ import { VerificationBadge } from './VerificationBadge'
 import { formatOrgType } from '../lib/domain'
 import { organisationRequest } from '../lib/organisations'
 import { previewMode } from '../lib/preview'
+import JoinOrganisationByName from './JoinOrganisationByName'
 
 export default function OrganisationHub({ compact = false }) {
   const [orgs, setOrgs] = useState([])
@@ -15,6 +16,7 @@ export default function OrganisationHub({ compact = false }) {
   const [notice, setNotice] = useState('')
   const [searchParams] = useSearchParams()
   const [joinOpen, setJoinOpen] = useState(searchParams.get('action') === 'join')
+  const [nameOpen, setNameOpen] = useState(false)
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
   async function load() {
@@ -40,6 +42,10 @@ export default function OrganisationHub({ compact = false }) {
       setNotice('You’ve joined the organisation.')
     } catch (e) { setError(e.message) } finally { setBusy(false) }
   }
+  async function joinedByName(name) {
+    await load()
+    setNotice(`You’ve joined ${name}.`)
+  }
   return <section className="organisation-hub" aria-label="Organisations">
     <div className="collection-heading"><h2>Your organisations</h2>{compact && <Link className="button button-text" to="/organisations">Manage organisations</Link>}</div>
     {error && <div className="feedback feedback-error" role="alert"><span>{error}</span><button className="button button-text" onClick={load}>Retry</button></div>}
@@ -52,8 +58,8 @@ export default function OrganisationHub({ compact = false }) {
         <Link className="button button-secondary" to="/organisations/register"><Plus size={16} />Register organisation</Link>
       </div>
       <div className="panel organisation-panel">
-        <Users size={24} strokeWidth={1.4} /><h3>Join an organisation</h3><p>Connect with your college or company using an invite code to share your portfolio.</p>
-        <button className="button button-secondary" onClick={() => { setJoinOpen(v => !v); setNotice('') }} aria-expanded={joinOpen}>Enter invite code</button>
+        <Users size={24} strokeWidth={1.4} /><h3>Join an organisation</h3><p>Connect with your college or company by name or invite code to share your portfolio.</p>
+        <div className="organisation-join-actions"><button className="button button-secondary" onClick={() => { setJoinOpen(v => !v); setNotice('') }} aria-expanded={joinOpen}>Enter invite code</button><button className="button button-secondary" onClick={() => { setNameOpen(true); setNotice('') }}>Search by name</button></div>
         {previewMode && <span className="field-hint">Try the sample code: studentvault-demo</span>}
       </div>
     </div>
@@ -63,5 +69,6 @@ export default function OrganisationHub({ compact = false }) {
       <Field label="Invite code"><input autoFocus required maxLength={64} value={code} onChange={e => setCode(e.target.value)} placeholder="Ask an owner or administrator for a code" /></Field>
       <div className="form-actions"><button type="button" disabled={busy} className="button button-secondary" onClick={() => setJoinOpen(false)}>Cancel</button><button className="button button-primary" disabled={busy}>{busy ? 'Please wait…' : 'Join organisation'}</button></div>
     </form>}
+    {nameOpen && <JoinOrganisationByName joinedOrgIds={orgs.map(org => org.id)} onClose={() => setNameOpen(false)} onJoined={joinedByName} />}
   </section>
 }

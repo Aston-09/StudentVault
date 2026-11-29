@@ -191,6 +191,8 @@ The Student_Vault Supabase project (`jxqgazogwpjuwbvommaa`) received the project
 
 Preview organisations use session storage, separate from Supabase. Join `studentvault-demo` to explore the sample directory. Create an organisation to inspect owner controls. Preview invitations can be staged in that session, but no email is sent. Preview files remain disabled.
 
+Apply `migrations/2026-11-29-join-organisation-by-name.sql` after the organisation verification migration on other existing databases. It adds an authenticated name search with verification status and member counts, plus joining a selected organisation without an invite code. This migration was applied to the linked Student_Vault project on November 29, 2026. For new Supabase databases, use `supabase/migrations/20261129215000_join_organisation_by_name.sql` in migration order.
+
 Database regression checks are in `tests/organisation-access.mjs`. They use an isolated PGlite database with mocked Supabase auth/storage schemas, execute the real base schema and migration, and test privilege escalation, role boundaries, membership removal, private directory fields, invite rotation, and storage isolation. To run, install `@electric-sql/pglite` in a temporary QA folder, set `PGLITE_MODULE` to the file URL of its `dist/index.js`, then run `node tests/organisation-access.mjs`. This QA dependency is not included in the application bundle.
 
 ### Groups within an organisation
