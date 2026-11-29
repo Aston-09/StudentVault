@@ -32,37 +32,56 @@ export default function CertificateBookshelf({ certificates, onDelete, onDownloa
 }
 
 function CertificateReader({ certificate, onClose, onDelete, onDownload }) {
-  const [file, setFile] = useState({ url: certificate.preview_url || '', error: '', loading: !previewMode })
+  const cleanPath = (certificate.file_path || '').trim().replace(/^\/+/, '').replace(/^student-files\//, '')
+  const [file, setFile] = useState({
+    url: certificate.preview_url || '',
+    error: !previewMode && !cleanPath ? 'No certificate file is attached to this entry.' : '',
+    loading: !previewMode && Boolean(cleanPath),
+  })
   const [page, setPage] = useState(0)
+  const [attempt, setAttempt] = useState(0)
   const heading = useRef(null)
 
   useEffect(() => {
     heading.current?.focus()
-    if (previewMode) return
+    if (previewMode || !cleanPath) return
     let cancelled = false
     async function load() {
       try {
-        const { data, error } = await supabase.storage.from('student-files').createSignedUrl(certificate.file_path, 900)
+        const { data, error } = await supabase.storage.from('student-files').createSignedUrl(cleanPath, 900)
         if (error) throw error
         if (!cancelled) setFile({ url: data.signedUrl, error: '', loading: false })
-      } catch {
-        if (!cancelled) setFile({ url: '', error: 'The certificate could not be loaded. Close this book and try again.', loading: false })
+      } catch (err) {
+        console.error('Certificate load error:', err)
+        if (!cancelled) {
+          const detail = err?.message ? ` (${err.message})` : ''
+          setFile({
+            url: '',
+            error: `The certificate could not be loaded${detail}. Close this book and try again.`,
+            loading: false,
+          })
+        }
       }
     }
     load()
     return () => { cancelled = true }
-  }, [certificate.file_path])
+  }, [cleanPath, attempt])
 
-  const isPdf = certificate.preview_type === 'application/pdf' || /\.pdf$/i.test(certificate.file_path)
+  const retryLoad = () => {
+    setFile({ url: '', error: '', loading: true })
+    setAttempt(a => a + 1)
+  }
+
+  const isPdf = certificate.preview_type === 'application/pdf' || /\.pdf$/i.test(cleanPath)
 
   return <section className="certificate-reader" onKeyDown={e => { if (e.key === 'Escape') onClose() }} aria-label="Open certificate book">
-    <div className="reader-toolbar"><button className="button button-secondary" onClick={onClose}><ArrowLeft size={17} />Back to bookshelf</button><div className="action-row"><button className="button button-text" disabled={previewMode} onClick={() => onDownload(certificate.file_path)}><Download size={17} />Download</button><button className="icon-button danger" disabled={previewMode} aria-label="Delete certificate" onClick={async () => { if (await onDelete(certificate)) onClose() }}><Trash2 size={17} /></button></div></div>
+    <div className="reader-toolbar"><button className="button button-secondary" onClick={onClose}><ArrowLeft size={17} />Back to bookshelf</button><div className="action-row"><button className="button button-text" disabled={previewMode} onClick={() => onDownload(cleanPath)}><Download size={17} />Download</button><button className="icon-button danger" disabled={previewMode} aria-label="Delete certificate" onClick={async () => { if (await onDelete(certificate)) onClose() }}><Trash2 size={17} /></button></div></div>
     <h2 ref={heading} tabIndex={-1} className="reader-title">{certificate.title}</h2>
     <div className="book-page-controls" aria-label="Book pages"><button className="button button-secondary" aria-pressed={page === 0} onClick={() => setPage(0)}>1 · Certificate</button><button className="button button-secondary" aria-pressed={page === 1} onClick={() => setPage(1)}>2 · Details</button></div>
     <div className="open-book" data-page={page}>
       <section className="certificate-paper certificate-document" aria-label="Page 1: certificate">
         <div className="paper-heading"><span>The certificate</span><span>01</span></div>
-        {file.loading ? <p className="document-status" role="status">Opening your certificate…</p> : file.error ? <p className="document-status" role="alert">{file.error}</p> : file.url ? <div className="certificate-file">{isPdf ? <iframe title={`Certificate document: ${certificate.title}`} src={file.url} /> : <img src={file.url} alt={`Certificate for ${certificate.title}`} onError={() => setFile({ url: '', loading: false, error: 'This image could not be displayed. Try uploading a valid PNG or JPG file.' })} />}</div> : <div className="sample-certificate"><GraduationCap size={43} strokeWidth={1.2} /><p>Certificate of completion</p><h3>Preview Student</h3><span>has completed</span><strong>{certificate.title}</strong><span>{certificate.issuer}</span><Award size={35} strokeWidth={1.2} /><small>Sample certificate · frontend preview</small></div>}
+        {file.loading ? <p className="document-status" role="status">Opening your certificate…</p> : file.error ? <div className="document-status" role="alert"><p>{file.error}</p>{cleanPath && <button type="button" className="button button-secondary" style={{ marginTop: '12px' }} onClick={retryLoad}>Try again</button>}</div> : file.url ? <div className="certificate-file">{isPdf ? <iframe title={`Certificate document: ${certificate.title}`} src={file.url} /> : <img src={file.url} alt={`Certificate for ${certificate.title}`} onError={() => setFile({ url: '', loading: false, error: 'This image could not be displayed. Try uploading a valid PNG or JPG file.' })} />}</div> : <div className="sample-certificate"><GraduationCap size={43} strokeWidth={1.2} /><p>Certificate of completion</p><h3>Preview Student</h3><span>has completed</span><strong>{certificate.title}</strong><span>{certificate.issuer}</span><Award size={35} strokeWidth={1.2} /><small>Sample certificate · frontend preview</small></div>}
       </section>
       <section className="certificate-paper certificate-details" aria-label="Page 2: details">
         <div className="paper-heading"><span>The story behind it</span><span>02</span></div>

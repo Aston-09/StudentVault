@@ -1104,6 +1104,7 @@ revoke all on function
 from public, anon, authenticated;
 
 grant execute on function
+  public.is_platform_admin(),
   public.am_i_platform_admin(),
   public.normalize_domain(text),
   public.domain_ancestors(text),

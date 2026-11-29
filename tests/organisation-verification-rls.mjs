@@ -124,13 +124,16 @@ await asUser(ids[0])
 details = (await rpc('select organisation_details($1) as d', [collegeId])).d
 assert.equal(details.verification_status, 'verified')
 
-// 5. Private verification documents are isolated from other orgs
+// 5. Private verification documents are isolated from other orgs, while students can still read own student-files
 await db.exec('reset role')
 await db.query("insert into storage.objects(bucket_id,name) values('organisation-files',$1)", [`verification/${collegeId}/${ids[0]}/auth.pdf`])
+await db.query("insert into storage.objects(bucket_id,name) values('student-files',$1)", [`certificates/${ids[1]}/cert.pdf`])
 await asUser(ids[1])
-assert.equal((await db.query('select * from storage.objects')).rows.length, 0)
+const user1Rows = (await db.query('select * from storage.objects')).rows
+assert.equal(user1Rows.length, 1)
+assert.equal(user1Rows[0].bucket_id, 'student-files')
 await asUser(ids[3])
-assert.equal((await db.query('select * from storage.objects')).rows.length, 1)
+assert.equal((await db.query("select * from storage.objects where bucket_id = 'organisation-files'")).rows.length, 1)
 
 await db.close()
 console.log('PASS: domain normalization, duplicate & subdomain isolation, replay protection, two-stage verification, admin RBAC, and storage RLS.')
