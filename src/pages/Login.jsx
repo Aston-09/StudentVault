@@ -3,8 +3,7 @@ import { AlertCircle, ArrowLeft, Eye, EyeOff, GraduationCap, Mail } from 'lucide
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
-import Scenery, { SceneryToggle } from '../components/Scenery'
-import { useSceneryMotion } from '../lib/useSceneryMotion'
+import Scenery from '../components/Scenery'
 
 export default function Login() {
   const [params] = useSearchParams()
@@ -18,7 +17,6 @@ export default function Login() {
   const [cooldown, setCooldown] = useState(0)
   const navigate = useNavigate()
   const [orgAction, setOrgAction] = useState(['create', 'join'].includes(params.get('action')) ? params.get('action') : '')
-  const { paused, toggle } = useSceneryMotion()
 
   useEffect(() => {
     if (cooldown <= 0) return
@@ -74,7 +72,7 @@ export default function Login() {
   }
 
   return (
-    <div className="auth-page"><Scenery paused={paused} /><div className="auth-motion-control"><SceneryToggle paused={paused} onToggle={toggle} /></div><section className="auth-card">
+    <div className="auth-page"><Scenery /><section className="auth-card">
       <div className="auth-heading">
         <GraduationCap size={38} strokeWidth={1.4} />
         <h1>Student Vault</h1>

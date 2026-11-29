@@ -4,8 +4,7 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../contexts/AuthContext'
-import Scenery, { SceneryToggle } from '../components/Scenery'
-import { useSceneryMotion } from '../lib/useSceneryMotion'
+import Scenery from '../components/Scenery'
 import { MIN_PASSWORD_LENGTH, parseAuthRedirectError, validatePasswordReset } from '../lib/passwordReset'
 
 export default function ResetPassword() {
@@ -18,7 +17,6 @@ export default function ResetPassword() {
   const [loading, setLoading] = useState(false)
   const [success, setSuccess] = useState(false)
   const navigate = useNavigate()
-  const { paused, toggle } = useSceneryMotion()
 
   const handleUpdatePassword = async (e) => {
     e.preventDefault()
@@ -52,10 +50,7 @@ export default function ResetPassword() {
 
   return (
     <div className="auth-page">
-      <Scenery paused={paused} />
-      <div className="auth-motion-control">
-        <SceneryToggle paused={paused} onToggle={toggle} />
-      </div>
+      <Scenery />
       <section className="auth-card">
         <div className="auth-heading">
           <GraduationCap size={38} strokeWidth={1.4} />

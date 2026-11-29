@@ -3,8 +3,7 @@ import { GraduationCap } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
-import Scenery, { SceneryToggle } from '../components/Scenery'
-import { useSceneryMotion } from '../lib/useSceneryMotion'
+import Scenery from '../components/Scenery'
 
 export default function Register() {
   const [formData, setFormData] = useState({
@@ -19,7 +18,6 @@ export default function Register() {
   const [error, setError] = useState(null)
   const [loading, setLoading] = useState(false)
   const navigate = useNavigate()
-  const { paused, toggle } = useSceneryMotion()
 
   const handleChange = (e) => {
     setFormData(prev => ({ ...prev, [e.target.name]: e.target.value }))
@@ -66,7 +64,7 @@ export default function Register() {
   }
 
   return (
-    <div className="auth-page"><Scenery paused={paused} /><div className="auth-motion-control"><SceneryToggle paused={paused} onToggle={toggle} /></div><section className="auth-card">
+    <div className="auth-page"><Scenery /><section className="auth-card">
       <div className="auth-heading"><GraduationCap size={38} strokeWidth={1.4} /><h1>Student Vault</h1><p>A space for your academic achievements.</p></div>
       {notice && <p className="feedback" role="status">{notice}</p>}
       {error && <div className="feedback feedback-error" role="alert">{error}</div>}

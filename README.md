@@ -174,9 +174,11 @@ This project is open source and available under the [MIT License](LICENSE).
 
 ## Organisations
 
-After the existing schema and earlier migrations, run `migrations/2026-11-29-organisations.sql` once in the Supabase SQL Editor. This migration adds organisations, memberships, private RPCs, shared-file read policies, and an auth signup trigger. It has not been applied automatically.
+After the existing schema and earlier migrations, run `migrations/2026-11-29-organisations.sql` once in the Supabase SQL Editor. This migration adds organisations, memberships, private RPCs, shared-file read policies, and an auth signup trigger.
 
 Then run `migrations/2026-11-29-organisation-management.sql`. It adds owner-only rename and delete actions and in-app invitations by email. The student must already have an account and accept the invitation before their portfolio becomes visible to members. Organisation deletion removes memberships and the shared space; it does not delete personal projects or certificates.
+
+The Student_Vault Supabase project (`jxqgazogwpjuwbvommaa`) received the project-cover, organisations, organisation-management, and signup-trigger permission migrations on November 29, 2026. These were applied with `supabase db query --linked --file ...`, so they are not recorded in Supabase CLI's migration history. Apply them only to other existing databases; do not rerun the non-idempotent organisation migrations on this project. New databases still need `database.sql` followed by the organisation migrations and `migrations/2026-11-29-restrict-signup-trigger.sql`.
 
 - Owners create, rename, and delete the organisation, assign administrator/member roles, manage membership, and reset invite codes.
 - Administrators invite ordinary members by email or code, reset codes, and remove ordinary members. They cannot change roles or remove owners/other administrators.

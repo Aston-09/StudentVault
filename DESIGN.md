@@ -55,7 +55,7 @@ Georgia carries page headings and book covers. Segoe UI carries controls, forms,
 A 236px desktop sidebar sits beside an 88px topbar and 1120px workspace. Desktop content padding is 48px. Navigation becomes horizontal below 780px; forms and organisation panels stack below 580px. The certificate reader uses one page below 700px. Profile tabs fit on phones.
 
 ## Elevation & Depth
-Working panels use opaque surfaces and thin borders. Shadows belong to books and the authentication panel. The campus illustration lives within the dashboard introduction; subtle 32-second motion has a persistent pause preference and respects reduced motion. Auth backgrounds retain the same motion control.
+Working panels use opaque surfaces and thin borders. Shadows belong to books and the authentication panel. The campus illustration lives within the dashboard introduction. Dashboard and authentication scenery are static.
 
 ## Shapes
 Controls use 6px radii, panels 9px, the illustrated introduction 10px. Books keep a fine spine and paper edge. Controls have 44px targets and form fields are 48px tall.
