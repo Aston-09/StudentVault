@@ -19,7 +19,7 @@ export default function AdminVerifications() {
   const [filter, setFilter] = useState('all')
   const [selectedId, setSelectedId] = useState(null)
   const [notesDraft, setNotesDraft] = useState('')
-  const [approveManualDomain, setApproveManualDomain] = useState(false)
+  const [approveManualDomain, setApproveManualDomain] = useState(true)
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -63,7 +63,7 @@ export default function AdminVerifications() {
       })
       setNotice(`Updated ${selected.name} (${nextStatus}).`)
       setNotesDraft('')
-      setApproveManualDomain(false)
+      setApproveManualDomain(true)
       setRefreshIndex(i => i + 1)
     } catch (err) {
       setError(err.message)
@@ -154,7 +154,7 @@ export default function AdminVerifications() {
                         onClick={() => {
                           setSelectedId(org.id)
                           setNotesDraft(org.latest_identity_request?.admin_notes || '')
-                          setApproveManualDomain(false)
+                          setApproveManualDomain(!org.domain_verified)
                           setError('')
                           setNotice('')
                         }}
@@ -263,14 +263,14 @@ export default function AdminVerifications() {
                     />
                   </Field>
 
-                  {selected.latest_identity_request?.verification_mode === 'manual_fallback' && !selected.domain_verified && (
+                  {!selected.domain_verified && (
                     <label className="checkbox-row">
                       <input
                         type="checkbox"
                         checked={approveManualDomain}
                         onChange={e => setApproveManualDomain(e.target.checked)}
                       />
-                      <span>Also approve manual domain verification (for organisations without DNS access)</span>
+                      <span>Also mark domain verified (approve organisation without DNS verification)</span>
                     </label>
                   )}
 
@@ -278,7 +278,7 @@ export default function AdminVerifications() {
                     <button
                       type="button"
                       className="button button-primary"
-                      disabled={busy || !selected.latest_identity_request}
+                      disabled={busy}
                       onClick={() => handleDecision('approve')}
                     >
                       <ShieldCheck size={16} />
