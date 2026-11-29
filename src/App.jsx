@@ -7,6 +7,8 @@ import Register from './pages/Register'
 import Certificates from './pages/Certificates'
 import Projects from './pages/Projects'
 import Profile from './pages/Profile'
+import Organisations from './pages/Organisations'
+import { previewMode } from './lib/preview'
 
 const ProtectedRoute = ({ children }) => {
   const { user } = useAuth()
@@ -19,17 +21,19 @@ function App() {
     <AuthProvider>
       <Router>
         <Routes>
-          <Route path="/login" element={<Login />} />
-          <Route path="/register" element={<Register />} />
-          <Route path="/" element={
+          <Route path="/login" element={previewMode ? <Navigate to="/" replace /> : <Login />} />
+          <Route path="/register" element={previewMode ? <Navigate to="/" replace /> : <Register />} />
+          <Route path="/" element={previewMode ? <Layout /> : (
             <ProtectedRoute>
               <Layout />
             </ProtectedRoute>
-          }>
+          )}>
             <Route index element={<Dashboard />} />
             <Route path="certificates" element={<Certificates />} />
             <Route path="projects" element={<Projects />} />
             <Route path="profile" element={<Profile />} />
+            <Route path="organisations" element={<Organisations />} />
+            <Route path="organisations/:orgId" element={<Organisations />} />
           </Route>
         </Routes>
       </Router>

@@ -1,0 +1,54 @@
+{
+  "generator": "Built-in image_gen tool",
+  "purpose": "HD recreations of user-supplied academic scenery and dashboard illustrations. WebP exports preserve generated dimensions; only the file encoding was optimized.",
+  "assets": [
+    {
+      "file": "books-hd.webp",
+      "reference": "../certificates-landscape.png",
+      "prompt": "Use case: style-transfer. Input image 1 is the edit target. Recreate this very small illustrated landscape in true HD, a 3072 by 1024 pixel panoramic website background. Preserve its visual identity and composition: a small group of academic books standing on a stone ledge in the lower left corner, a little foliage behind them, rolling green-teal hills and layered misty blue mountains across the bottom, a quiet deep petrol-teal evening sky filling most of the frame. Repaint with crisp delicate edges and refined painterly detail, restrained soft light on the books, muted warm paper accents, lush subtle leaves, atmospheric depth. Books occupy the lower-left sixth of the canvas, the open valley runs across the rest. Keep the upper 55 percent spacious, dark teal and simple so website UI can sit above it. Match background #102f3c at the top edge. Remove every screenshot artifact: no border, rounded frame, panels, vertical sidebar dividers, gridlines, text, watermark or logo. No building and no sun. A single complete seamless-looking wide illustration, not a mockup or multi-panel layout. Opaque background.",
+      "width": 2172,
+      "height": 724,
+      "bytes": 96234
+    },
+    {
+      "file": "laptop-hd.webp",
+      "reference": "../projects-landscape.png",
+      "prompt": "Use case: style-transfer. Input image 1 is the edit target. Recreate this very small illustrated landscape in true HD, a 3072 by 1024 pixel panoramic website background. Preserve its visual identity and composition: a slim open dark teal laptop on a low stone ledge in the lower-right corner, the screen carrying only a subtle engraved code bracket symbol </>, a modest cluster of leaves at the far-left edge, rolling green-teal hills and layered misty blue mountains across the bottom, a quiet deep petrol-teal evening sky filling most of the frame. Repaint with crisp fine edges, tasteful painterly detail, subtle blue highlights on the laptop and a restrained warm stone edge, atmospheric depth. The laptop occupies the lower-right fifth of the canvas, not a giant centerpiece; keep the rest of the valley visible. Keep the upper 55 percent spacious, dark teal and simple so website UI can sit above it. Match background #102f3c at the top edge. Remove every screenshot artifact: no border, rounded frame, panels, vertical sidebar dividers, gridlines, interface text, watermark or logo. No building and no sun. A single complete wide illustration, not a mockup or multi-panel layout. Opaque background.",
+      "width": 2172,
+      "height": 724,
+      "bytes": 75534
+    },
+    {
+      "file": "certificate-card-hd.webp",
+      "prompt": "Use case: precise-object-edit. Image 1 is the style and object reference, a cropped dashboard card. Extract and recreate ONLY its decorative certificate illustration at the right, as a crisp HD isolated asset, 1024 by 1024 pixels with a truly transparent background. A simple academic certificate in portrait orientation, leaning slightly to the right in gentle perspective, a restrained beveled frame, a few abstract horizontal strokes to suggest printed lines, a small round embossed seal near the lower right. Quiet stylized painted illustration in muted desaturated blue-teal shades (#4c7483, #71939c), clean soft edges, subtle dimension, calm minimal detail. It should work as a subtle decoration on a deep teal dashboard card. Fill most of the canvas with the certificate while keeping all edges visible. Do not include the surrounding card, card border, icon block, medal icon at the left, Total Certificates label, number, readable words, scenery, tabletop, logo, watermark, or background. No floating sparkles. Transparent background only.",
+      "reference": "User-supplied dashboard stat-card crop",
+      "transparent": true,
+      "width": 1254,
+      "height": 1254,
+      "bytes": 105144
+    },
+    {
+      "file": "project-card-hd.webp",
+      "prompt": "Use case: precise-object-edit. Image 1 is the style and object reference, a cropped dashboard card. Extract and recreate ONLY the decorative laptop illustration at the right, as a crisp HD isolated asset, 1024 by 1024 pixels with a truly transparent background. One simple slim open laptop seen from the front in subtle perspective, gently turned left, dark muted blue-teal screen showing a simple engraved code bracket symbol </>. Restrained desaturated blue-teal monochrome materials (#4c7483, #71939c), clean soft illustrated edges, gentle dimension, very simple keyboard and thin base. Match the quiet minimal painterly appearance of the source decoration. Fill most of the canvas with the laptop while keeping all edges visible. It should work as a subtle decoration on a deep teal dashboard card. Do not include the surrounding card, card border, folder icon or icon block at left, Total Projects label, number, readable words, scenery, tabletop, logo, watermark, background, glow or floating sparkles. Transparent background only.",
+      "reference": "User-supplied dashboard stat-card crop",
+      "transparent": true,
+      "width": 1254,
+      "height": 1254,
+      "bytes": 100372
+    },
+    {
+      "file": "campus-hd.webp",
+      "reference": "User-supplied campus landscape crop",
+      "prompt": "Use case: style-transfer. Image 1 is the edit target, a small screenshot crop of a campus landscape. Recreate the illustration itself in true HD as a single wide 3072 by 1024 panoramic background for a calm academic website. Preserve the scene's visual identity: gently rolling green-teal lawns, layers of misty blue mountains, a graceful classical university building with cream-peach columns and a pitched teal roof in the lower-right portion, a slender clock/bell tower behind it, a group of tall dark cypress trees beside the building, and lush painted leaves framing the far-left edge. Match the source's soft painterly illustration, muted petrol teal palette, restrained warm window/stone accents, and dreamy atmospheric light. The campus should occupy the lower-right quarter with its tower fully visible, neither cropped nor giant. Keep the upper half mostly spacious deep teal evening sky that approaches #102f3c at the top edge, so the website content has a calm backdrop. Refine all architectural, foliage, hill, and light details into crisp high-resolution painted edges. Remove ALL screenshot/UI artifacts: no clipped buttons at the top, panels, cards, text, vertical divider lines, rounded frame, border, watermark or logo. No laptop, books, or new foreground props. One complete wide illustration, opaque background, no interface mockup.",
+      "width": 2172,
+      "height": 724,
+      "bytes": 101162
+    },
+    {
+      "file": "library-hd.webp",
+      "prompt": "Use case: illustration-story. Asset type: HD background for the inside of a cozy academic library website. Create one beautiful panoramic interior illustration, 2560 by 1440 pixels. Eye-level view into a peaceful old university reading room at blue hour. Tall dark walnut bookcases filled with muted teal, navy, olive and warm leather books frame the far left and far right edges; small shaded lamps give gentle amber pools of light. A subtly textured deep petrol-teal wall occupies the CENTER and the upper middle 65 percent as quiet dark negative space for a functional website bookshelf and text. The center has NO bookcase, NO shelves and NO objects: those will be added as live interface elements. At the bottom is a little polished wood floor receding into the room, with a soft amber rug edge. Delicate warm ambient lamplight, elegant hand-painted storybook illustration, crisp detailed wood and book bindings, restrained cozy atmosphere, consistent with deep teal #102f3c and warm peach #efb387. Keep highlights on the edges, the central wall dark enough for white UI text, no bright central window. No people, no UI, no screens, no labels, no lettering, no watermark, no border. One complete immersive room image, not a layout or mockup.",
+      "width": 1672,
+      "height": 941
+    }
+  ]
+}

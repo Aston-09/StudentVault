@@ -1,6 +1,10 @@
+import { Field } from '../components/UI'
+import { GraduationCap } from 'lucide-react'
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import Scenery, { SceneryToggle } from '../components/Scenery'
+import { useSceneryMotion } from '../lib/useSceneryMotion'
 
 export default function Register() {
   const [formData, setFormData] = useState({
@@ -10,9 +14,12 @@ export default function Register() {
     password: '',
     department: ''
   })
+  const [notice, setNotice] = useState('')
+  const [params] = useSearchParams()
   const [error, setError] = useState(null)
   const [loading, setLoading] = useState(false)
   const navigate = useNavigate()
+  const { paused, toggle } = useSceneryMotion()
 
   const handleChange = (e) => {
     setFormData(prev => ({ ...prev, [e.target.name]: e.target.value }))
@@ -26,7 +33,8 @@ export default function Register() {
     // 1. Register with Supabase Auth
     const { data: authData, error: authError } = await supabase.auth.signUp({
       email: formData.email,
-      password: formData.password
+      password: formData.password,
+      options: { data: { first_name: formData.firstName.trim(), last_name: formData.lastName.trim(), department: formData.department.trim() } }
     })
 
     if (authError) {
@@ -35,9 +43,12 @@ export default function Register() {
       return
     }
 
+    if (!authData.session) {
+      setNotice('Check your email to confirm your account, then sign in to continue.'); setLoading(false); return
+    }
     if (authData.user) {
       // 2. Create student record
-      const { error: dbError } = await supabase.from('student').insert({
+      const { error: dbError } = await supabase.from('student').upsert({
         student_id: authData.user.id,
         first_name: formData.firstName,
         last_name: formData.lastName,
@@ -48,79 +59,28 @@ export default function Register() {
       if (dbError) {
         setError(dbError.message)
       } else {
-        navigate('/')
+        navigate(['create', 'join'].includes(params.get('action')) ? '/organisations?action=' + params.get('action') : '/')
       }
     }
     setLoading(false)
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-900 px-4 py-12">
-      <div className="max-w-md w-full bg-slate-800 rounded-2xl shadow-xl p-8 border border-slate-700">
-        <div className="text-center mb-8">
-          <h2 className="text-3xl font-bold bg-gradient-to-r from-blue-400 to-indigo-400 bg-clip-text text-transparent">
-            Student Vault
-          </h2>
-          <p className="text-slate-400 mt-2">Create your student account.</p>
+    <div className="auth-page"><Scenery paused={paused} /><div className="auth-motion-control"><SceneryToggle paused={paused} onToggle={toggle} /></div><section className="auth-card">
+      <div className="auth-heading"><GraduationCap size={38} strokeWidth={1.4} /><h1>Student Vault</h1><p>A space for your academic achievements.</p></div>
+      {notice && <p className="feedback" role="status">{notice}</p>}
+      {error && <div className="feedback feedback-error" role="alert">{error}</div>}
+      <form onSubmit={handleRegister} className="auth-form">
+        <div className="form-grid">
+          <Field label="First name"><input name="firstName" required autoComplete="given-name" value={formData.firstName} onChange={handleChange} /></Field>
+          <Field label="Last name"><input name="lastName" required autoComplete="family-name" value={formData.lastName} onChange={handleChange} /></Field>
         </div>
-        
-        {error && <div className="mb-4 p-3 bg-red-500/10 border border-red-500/20 text-red-400 rounded-lg text-sm">{error}</div>}
-
-        <form onSubmit={handleRegister} className="space-y-4">
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-slate-300 mb-1">First Name</label>
-              <input 
-                type="text" name="firstName" required value={formData.firstName} onChange={handleChange}
-                className="w-full bg-slate-900 border border-slate-700 rounded-lg px-4 py-2.5 text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-slate-300 mb-1">Last Name</label>
-              <input 
-                type="text" name="lastName" required value={formData.lastName} onChange={handleChange}
-                className="w-full bg-slate-900 border border-slate-700 rounded-lg px-4 py-2.5 text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-slate-300 mb-1">Department</label>
-            <input 
-              type="text" name="department" required value={formData.department} onChange={handleChange}
-              className="w-full bg-slate-900 border border-slate-700 rounded-lg px-4 py-2.5 text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
-              placeholder="e.g. Computer Science"
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-slate-300 mb-1">Email</label>
-            <input 
-              type="email" name="email" required value={formData.email} onChange={handleChange}
-              className="w-full bg-slate-900 border border-slate-700 rounded-lg px-4 py-2.5 text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
-          </div>
-          
-          <div>
-            <label className="block text-sm font-medium text-slate-300 mb-1">Password</label>
-            <input 
-              type="password" name="password" required value={formData.password} onChange={handleChange}
-              className="w-full bg-slate-900 border border-slate-700 rounded-lg px-4 py-2.5 text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
-          </div>
-
-          <button 
-            disabled={loading} type="submit" 
-            className="w-full mt-2 bg-blue-600 hover:bg-blue-700 text-white font-medium py-2.5 rounded-lg transition-all shadow-lg shadow-blue-500/30 disabled:opacity-50"
-          >
-            {loading ? 'Registering...' : 'Register'}
-          </button>
-        </form>
-
-        <p className="mt-6 text-center text-sm text-slate-400">
-          Already have an account? <Link to="/login" className="text-blue-400 hover:text-blue-300">Sign in</Link>
-        </p>
-      </div>
-    </div>
+        <Field label="Email address"><input type="email" name="email" required autoComplete="email" value={formData.email} onChange={handleChange} placeholder="student@university.edu" /></Field>
+        <Field label="Password"><input type="password" name="password" required minLength={6} autoComplete="new-password" value={formData.password} onChange={handleChange} placeholder="Choose a password" /></Field>
+        <Field label="Department / major"><input name="department" required value={formData.department} onChange={handleChange} placeholder="e.g. Computer Science" /></Field>
+        <button disabled={loading} type="submit" className="button button-primary">{loading ? 'Creating account…' : 'Create account'}</button>
+      </form>
+      <p className="auth-footer">Already have an account?<Link to={['create', 'join'].includes(params.get('action')) ? '/login?action=' + params.get('action') : '/login'}>Sign in</Link></p>
+    </section></div>
   )
 }
