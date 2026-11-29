@@ -7,8 +7,8 @@ function readPreview() {
   try { return JSON.parse(sessionStorage.getItem(key)) || [] } catch { return [] }
 }
 const demoMembers = [
-  { student_id: 'demo-ava', first_name: 'Ava', last_name: 'Shah', department: 'Design', role: 'owner' },
-  { student_id: 'demo-arjun', first_name: 'Arjun', last_name: 'Rao', department: 'Computer Science', role: 'member' },
+  { student_id: 'demo-ava', student_code: '76028415', email: 'ava@example.com', first_name: 'Ava', last_name: 'Shah', department: 'Design', role: 'owner' },
+  { student_id: 'demo-arjun', student_code: '19463782', email: 'arjun@example.com', first_name: 'Arjun', last_name: 'Rao', department: 'Computer Science', role: 'member' },
 ]
 
 export async function invokeVerificationFunction(fnName, body) {
@@ -120,7 +120,7 @@ export async function organisationRequest(name, args = {}) {
   const org = orgs.find(item => item.id === (args.org_id || args.p_org_id))
   const groupOrg = orgs.find(item => item.groups?.some(group => group.id === args.group_id))
   const group = groupOrg?.groups.find(item => item.id === args.group_id)
-  const me = { student_id: previewUser.id, first_name: 'Preview', last_name: 'Student', department: 'Computer Science', role: 'member' }
+  const me = { student_id: previewUser.id, student_code: '48371926', email: previewUser.email, first_name: 'Preview', last_name: 'Student', department: 'Computer Science', role: 'member' }
   const save = () => sessionStorage.setItem(key, JSON.stringify(orgs))
 
   switch (name) {
@@ -367,6 +367,13 @@ export async function organisationRequest(name, args = {}) {
       if (org.invitations?.some(invitation => invitation.email === email)) throw new Error('This student already has an invitation.')
       org.invitations = [...(org.invitations || []), { student_id: crypto.randomUUID(), email, role: args.member_role }]
       save(); return
+    }
+    case 'invite_organisation_member_by_id': {
+      if (!org || !['owner', 'administrator'].includes(org.role)) throw new Error('Only owners and administrators can invite members.')
+      if (!/^[0-9]{8}$/.test(args.member_code)) throw new Error('Enter an 8-digit Student ID.')
+      const student = [me, ...demoMembers].find(member => member.student_code === args.member_code)
+      if (!student) throw new Error('No student account was found for that Student ID.')
+      return organisationRequest('invite_organisation_member', { ...args, member_email: student.email })
     }
     case 'organisation_invitations':
       if (!org || !['owner', 'administrator'].includes(org.role)) throw new Error('Only owners and administrators can view invitations.')
