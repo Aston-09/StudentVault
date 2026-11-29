@@ -61,7 +61,7 @@ Working panels use opaque surfaces and thin borders. Shadows belong to books and
 Controls use 6px radii, panels 9px, the illustrated introduction 10px. Books keep a fine spine and paper edge. Controls have 44px targets and form fields are 48px tall.
 
 ## Components
-Dashboard collections show actual recent entries and counts. Organisation create/join forms open inline and explain shared access. Member rows open a portfolio; roles are server-enforced. Projects display real cover photos or a quiet labelled fallback. Front-facing certificate books open a two-page reader; Escape returns focus to the book. Profile settings use Personal, Contact, and Security tabs.
+Dashboard collections show actual recent entries and counts. Organisation create/join forms open inline and explain shared access. Member rows open a portfolio; roles are server-enforced. Groups sit within organisations with a compact list, admin creation controls, and a member checklist for selected work. Projects display real cover photos or a quiet labelled fallback. Front-facing certificate books open a two-page reader; Escape returns focus to the book. Profile settings use Personal, Contact, and Security tabs.
 
 ## Do's and Don'ts
 Do preserve generous spacing and restrained accents. Do keep private account details out of member portfolios. Do provide keyboard focus, loading, error, disabled, and empty states. Don't add decorative dashboards, floating badges, moving form surfaces, or fake project previews.

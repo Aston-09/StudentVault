@@ -178,7 +178,7 @@ After the existing schema and earlier migrations, run `migrations/2026-11-29-org
 
 Then run `migrations/2026-11-29-organisation-management.sql`. It adds owner-only rename and delete actions and in-app invitations by email. The student must already have an account and accept the invitation before their portfolio becomes visible to members. Organisation deletion removes memberships and the shared space; it does not delete personal projects or certificates.
 
-The Student_Vault Supabase project (`jxqgazogwpjuwbvommaa`) received the project-cover, organisations, organisation-management, and signup-trigger permission migrations on November 29, 2026. These were applied with `supabase db query --linked --file ...`, so they are not recorded in Supabase CLI's migration history. Apply them only to other existing databases; do not rerun the non-idempotent organisation migrations on this project. New databases still need `database.sql` followed by the organisation migrations and `migrations/2026-11-29-restrict-signup-trigger.sql`.
+The Student_Vault Supabase project (`jxqgazogwpjuwbvommaa`) received the project-cover, organisations, organisation-management, and signup-trigger permission migrations on November 29, 2026. These were applied with `supabase db query --linked --file ...`, so they are not recorded in Supabase CLI's migration history. Apply them only to other existing databases; do not rerun the non-idempotent organisation migrations on this project. New databases need `database.sql`, the organisation migrations, `migrations/2026-11-29-restrict-signup-trigger.sql`, then `migrations/2026-11-29-organisation-groups.sql`.
 
 - Owners create, rename, and delete the organisation, assign administrator/member roles, manage membership, and reset invite codes.
 - Administrators invite ordinary members by email or code, reset codes, and remove ordinary members. They cannot change roles or remove owners/other administrators.
@@ -190,3 +190,13 @@ The Student_Vault Supabase project (`jxqgazogwpjuwbvommaa`) received the project
 Preview organisations use session storage, separate from Supabase. Join `studentvault-demo` to explore the sample directory. Create an organisation to inspect owner controls. Preview invitations can be staged in that session, but no email is sent. Preview files remain disabled.
 
 Database regression checks are in `tests/organisation-access.mjs`. They use an isolated PGlite database with mocked Supabase auth/storage schemas, execute the real base schema and migration, and test privilege escalation, role boundaries, membership removal, private directory fields, invite rotation, and storage isolation. To run, install `@electric-sql/pglite` in a temporary QA folder, set `PGLITE_MODULE` to the file URL of its `dist/index.js`, then run `node tests/organisation-access.mjs`. This QA dependency is not included in the application bundle.
+
+### Groups within an organisation
+
+Run `migrations/2026-11-29-organisation-groups.sql` after the organisation-management migration on an existing database. An owner or administrator can create a group, choose an existing organisation member as Group Head, reassign that head, or delete the group. Any organisation member can join a group and select certificates and projects from their collection to show there. They can update the selection or leave; Group Heads must be reassigned before leaving or being removed from the organisation.
+
+This groups migration was applied to the Student_Vault Supabase project on November 29, 2026 with the Supabase CLI. It is not recorded in CLI migration history; do not rerun it on that project.
+
+Group Heads and organisation owners/administrators can open each group member’s selected work. Other group members can see the group directory and their own selection. The Group Head role applies only inside that group. The existing organisation directory still shares full member portfolios and files with all organisation members; selecting fewer items for a group does not restrict that broader access.
+
+`tests/group-access.mjs` checks group role boundaries, selected sharing, ownership, membership cleanup, and deletion with the same `PGLITE_MODULE` setting as `tests/organisation-access.mjs`.

@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Copy, Download, ExternalLink, Settings2, Trash2, UserPlus, X } from 'lucide-react'
 import { Field, PageHeader } from '../components/UI'
 import OrganisationHub from '../components/OrganisationHub'
+import OrganisationGroups from '../components/OrganisationGroups'
 import { organisationRequest } from '../lib/organisations'
 import { supabase } from '../lib/supabase'
 import { previewMode } from '../lib/preview'
@@ -104,6 +105,8 @@ export default function Organisations() {
         {org.invite_code && <div className="organisation-invite"><div><strong>Invite code</strong><p>Share this code so students can join themselves.</p></div><code>{org.invite_code}</code><button className="button button-secondary" onClick={async () => { try { await navigator.clipboard.writeText(org.invite_code); setNotice('Invite code copied.') } catch { setError('Copy failed. Your invite code is ' + org.invite_code) } }}><Copy size={16} />Copy</button><button className="button button-text" disabled={busy} onClick={() => { if (confirm('Reset the invite code? The previous code will stop working.')) action('rotate_organisation_invite', { org_id: orgId }) }}>Reset code</button></div>}
         {org.role === 'owner' && <div className="organisation-delete"><div><h3>Delete organisation</h3><p>This removes the shared space and all memberships. Members’ own projects and certificates stay in their accounts.</p></div><Field label="Type the organisation name to confirm"><input value={deleteName} onChange={e => setDeleteName(e.target.value)} autoComplete="off" /></Field><button className="button button-danger" disabled={busy || deleteName !== org.name} onClick={deleteOrganisation}><Trash2 size={16} />Delete organisation</button></div>}
       </section>}
+      <OrganisationGroups orgId={orgId} orgRole={org.role} members={members} userId={user.id} />
+      <div className="collection-heading"><h2>Organisation members</h2><span>Full portfolios shared with the organisation.</span></div>
       <div className="member-list">{members.map(member => <article className="member-row" key={member.student_id}>
         <button className="member-profile-link" onClick={() => setSelected(member)}><span className="avatar avatar-small">{member.first_name[0]}{member.last_name[0]}</span><span><strong>{member.first_name} {member.last_name}</strong><small>{member.department || 'Student'}</small></span></button>
         <span className="tag">{member.role}</span>
