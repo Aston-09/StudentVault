@@ -1,15 +1,19 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import { Download, ExternalLink, Plus, X } from 'lucide-react'
 import { Field } from './UI'
 import { organisationRequest } from '../lib/organisations'
 import { supabase } from '../lib/supabase'
 import { previewMode, previewCertificates, previewProjects } from '../lib/preview'
 
-export default function OrganisationGroups({ orgId, orgRole, members, userId }) {
+export default function OrganisationGroups({ orgId, orgRole, members, userId, mode, groupId }) {
+  const navigate = useNavigate()
   const canManage = ['owner', 'administrator'].includes(orgRole)
   const [groups, setGroups] = useState([])
-  const [activeId, setActiveId] = useState(null)
-  const active = useMemo(() => groups.find(group => group.id === activeId), [groups, activeId])
+  const active = groups.find(group => group.id === groupId)
+  const [myInvitations, setMyInvitations] = useState([])
+  const [pending, setPending] = useState([])
+  const [inviteeId, setInviteeId] = useState('')
   const [directory, setDirectory] = useState([])
   const [myItems, setMyItems] = useState({ certificates: [], projects: [] })
   const [certificateIds, setCertificateIds] = useState([])
@@ -26,8 +30,8 @@ export default function OrganisationGroups({ orgId, orgRole, members, userId }) 
 
   useEffect(() => {
     let current = true
-    organisationRequest('organisation_groups', { org_id: orgId })
-      .then(data => { if (current) { setGroups(data); setLoading(false) } })
+    Promise.all([organisationRequest('organisation_groups', { org_id: orgId }), organisationRequest('my_group_invitations', { org_id: orgId })])
+      .then(([data, invitations]) => { if (current) { setGroups(data); setMyInvitations(invitations); setLoading(false) } })
       .catch(e => { if (current) { setError(e.message); setLoading(false) } })
     return () => { current = false }
   }, [orgId, version])
@@ -46,10 +50,12 @@ export default function OrganisationGroups({ orgId, orgRole, members, userId }) 
         return { certificates: certificates.data || [], projects: projects.data || [] }
       })) : Promise.resolve({ certificates: [], projects: [] })
     const people = active.my_role || canManage ? organisationRequest('organisation_group_directory', { group_id: active.id }) : Promise.resolve([])
-    Promise.all([people, own, items])
-      .then(([people, shared, collection]) => {
+    const invites = canManage ? organisationRequest('organisation_group_invitations', { group_id: active.id }) : Promise.resolve([])
+    Promise.all([people, own, items, invites])
+      .then(([people, shared, collection, invitations]) => {
         if (!current) return
         setDirectory(people)
+        setPending(invitations)
         setMyItems(collection)
         setCertificateIds((shared?.certificates || []).map(item => item.certificate_id))
         setProjectIds((shared?.projects || []).map(item => item.project_id))
@@ -81,7 +87,7 @@ export default function OrganisationGroups({ orgId, orgRole, members, userId }) 
   async function createGroup(event) {
     event.preventDefault()
     const response = await perform('create_organisation_group', { org_id: orgId, group_name: name, head_id: headId }, 'Group created.')
-    if (response?.ok) { setName(''); setHeadId(''); setDirectory([]); setViewing(null); setPortfolio(null); setActiveId(response.value) }
+    if (response?.ok) { setName(''); setHeadId(''); navigate('/organisations/' + orgId + '/groups/' + response.value) }
   }
 
   async function openFile(path) {
@@ -97,25 +103,28 @@ export default function OrganisationGroups({ orgId, orgRole, members, userId }) 
   }
 
   return <section className="organisation-groups" aria-label="Groups">
-    <div className="collection-heading"><h2>Groups</h2><span>Focused spaces within your organisation.</span></div>
+    <div className="collection-heading"><h2>{mode === 'manage' ? 'Create and manage groups' : mode === 'detail' ? 'Group' : 'Groups'}</h2><span>Focused spaces within your organisation.</span></div>
     {error && <div className="feedback feedback-error" role="alert"><span>{error}</span><button className="button button-text" onClick={() => { setError(''); setVersion(value => value + 1) }}>Retry</button></div>}
     {notice && <p className="feedback" role="status">{notice}</p>}
-    {canManage && <form className="panel group-create" onSubmit={createGroup}>
+    {mode === 'overview' && myInvitations.length > 0 && <div className="organisation-invitations"><h3>Group invitations for you</h3>{myInvitations.map(invitation => <div className="organisation-invitation" key={invitation.group_id}><div><strong>{invitation.group_name}</strong><small>Accept to join and choose what to share.</small></div><button className="button button-secondary" disabled={busy} onClick={() => perform('respond_group_invitation', { group_id: invitation.group_id, accept_invite: false }, 'Invitation declined.')}>Decline</button><button className="button button-primary" disabled={busy} onClick={() => perform('respond_group_invitation', { group_id: invitation.group_id, accept_invite: true }, 'You joined the group.')}>Accept invitation</button></div>)}</div>}
+    {mode === 'manage' && canManage && <form className="panel group-create" onSubmit={createGroup}>
       <Field label="Group name"><input required minLength={2} maxLength={80} value={name} onChange={event => setName(event.target.value)} placeholder="e.g. Robotics" /></Field>
       <Field label="Group Head" hint="Choose an existing organisation member."><select required value={headId} onChange={event => setHeadId(event.target.value)}><option value="">Select a member</option>{members.map(member => <option key={member.student_id} value={member.student_id}>{member.first_name} {member.last_name}</option>)}</select></Field>
       <button className="button button-primary" disabled={busy}><Plus size={16} />Create group</button>
     </form>}
-    {loading ? <p role="status">Loading groups…</p> : groups.length ? <div className="group-list">{groups.map(group => <button type="button" className="group-list-item" aria-pressed={activeId === group.id} key={group.id} onClick={() => { setError(''); setNotice(''); setDirectory([]); setViewing(null); setPortfolio(null); setActiveId(group.id) }}>
-      <span><strong>{group.name}</strong><small>Group Head: {group.head_name || 'Not assigned'} · {group.member_count} {group.member_count === 1 ? 'member' : 'members'}</small></span>
-      <span className="tag">{group.my_role === 'group_head' ? 'Group Head' : group.my_role || 'Open group'}</span>
-    </button>)}</div> : <p className="field-hint">No groups yet. Organisation admins can create the first one.</p>}
-    {active && <div className="panel group-detail">
-      <div className="group-detail-heading"><div><h3>{active.name}</h3><p>Only work selected for this group appears below. Organisation-wide sharing remains available in the main directory.</p></div><button className="icon-button" aria-label="Close group" onClick={() => setActiveId(null)}><X size={18} /></button></div>
+    {mode !== 'detail' && (loading ? <p role="status">Loading groups…</p> : groups.length ? <div className="group-list">{groups.map(group => <div className="group-list-item" key={group.id}>
+      <Link className="group-list-main" to={'/organisations/' + orgId + '/groups/' + group.id}><strong>{group.name}</strong><small>Group Head: {group.head_name || 'Not assigned'} · {group.member_count} {group.member_count === 1 ? 'member' : 'members'}</small></Link>
+      {mode === 'overview' && !group.my_role ? <button className="button button-primary" disabled={busy} onClick={() => perform('join_organisation_group', { group_id: group.id }, 'You joined the group. Choose what to share inside it.')}>Join group</button> : <span className="tag">{group.my_role === 'group_head' ? 'Group Head' : group.my_role || 'Open group'}</span>}
+    </div>)}</div> : <p className="field-hint">No groups yet. Organisation admins can create the first one.</p>)}
+    {mode === 'detail' && !loading && !active && <p className="field-hint">This group is unavailable.</p>}
+    {mode === 'detail' && active && <div className="panel group-detail">
+      <div className="group-detail-heading"><div><h3>{active.name}</h3><p>Only work selected for this group appears below. Organisation-wide sharing remains available in the main directory.</p></div></div>
       <div className="group-actions">
         {!active.my_role && <button className="button button-primary" disabled={busy} onClick={() => perform('join_organisation_group', { group_id: active.id }, 'You joined the group. Choose what to share below.')}>Join group</button>}
         {active.my_role === 'member' && <button className="button button-text" disabled={busy} onClick={() => perform('leave_organisation_group', { group_id: active.id }, 'You left the group; your group shares were removed.')}>Leave group</button>}
-        {canManage && <><Field label="Group Head"><select value={active.head_id || ''} disabled={busy} onChange={event => perform('assign_group_head', { group_id: active.id, target: event.target.value }, 'Group Head updated.')}><option value="">Select a member</option>{members.map(member => <option key={member.student_id} value={member.student_id}>{member.first_name} {member.last_name}</option>)}</select></Field><button className="button button-danger" disabled={busy} onClick={() => { if (confirm('Delete this group and its selected shares?')) perform('delete_organisation_group', { group_id: active.id }, 'Group deleted.').then(response => { if (response?.ok) setActiveId(null) }) }}>Delete group</button></>}
+        {canManage && <><Field label="Group Head"><select value={active.head_id || ''} disabled={busy} onChange={event => perform('assign_group_head', { group_id: active.id, target: event.target.value }, 'Group Head updated.')}><option value="">Select a member</option>{members.map(member => <option key={member.student_id} value={member.student_id}>{member.first_name} {member.last_name}</option>)}</select></Field><button className="button button-danger" disabled={busy} onClick={() => { if (confirm('Delete this group and its selected shares?')) perform('delete_organisation_group', { group_id: active.id }, 'Group deleted.').then(response => { if (response?.ok) navigate('/organisations/' + orgId + '/manage') }) }}>Delete group</button></>}
       </div>
+      {canManage && <div className="group-directory"><h4>Invite organisation members</h4><p className="field-hint">Invited members can accept or decline. Anyone in the organisation can also join themselves.</p><form className="group-invite-form" onSubmit={event => { event.preventDefault(); perform('invite_organisation_group_member', { group_id: active.id, target: inviteeId }, 'Group invitation sent.').then(response => { if (response?.ok) setInviteeId('') }) }}><Field label="Member"><select required value={inviteeId} onChange={event => setInviteeId(event.target.value)}><option value="">Select a member</option>{members.filter(member => !directory.some(person => person.student_id === member.student_id) && !pending.some(invitation => invitation.student_id === member.student_id)).map(member => <option key={member.student_id} value={member.student_id}>{member.first_name} {member.last_name}</option>)}</select></Field><button className="button button-secondary" disabled={busy || !inviteeId}>Send invitation</button></form>{pending.length > 0 && <div className="organisation-pending"><h4>Pending group invitations</h4>{pending.map(invitation => <div className="organisation-pending-row" key={invitation.student_id}><span>{invitation.first_name} {invitation.last_name}</span><button className="button button-text" disabled={busy} onClick={() => perform('cancel_group_invitation', { group_id: active.id, target: invitation.student_id }, 'Group invitation cancelled.')}>Cancel</button></div>)}</div>}</div>}
       {active.my_role && <form className="group-share" onSubmit={event => { event.preventDefault(); perform('set_group_shares', { group_id: active.id, certificate_ids: certificateIds, project_ids: projectIds }, 'Your group sharing was saved.') }}>
         <h4>What you share with this group</h4><p>Select items from your collection. You can change this anytime.</p>
         <div className="group-share-columns">{[['Certificates', myItems.certificates, 'certificate_id', certificateIds, setCertificateIds], ['Projects', myItems.projects, 'project_id', projectIds, setProjectIds]].map(([label, items, key, values, setValues]) => <fieldset key={label}><legend>{label}</legend>{items.length ? items.map(item => <label className="group-share-option" key={item[key]}><input type="checkbox" checked={values.includes(item[key])} onChange={() => toggleId(item[key], values, setValues)} /><span>{item.title}</span></label>) : <p>No {label.toLowerCase()} in your collection yet.</p>}</fieldset>)}</div>

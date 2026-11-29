@@ -47,7 +47,7 @@ export default function OrganisationHub({ compact = false }) {
     <div className="organisation-grid">
       <div className="panel organisation-panel">
         <Building2 size={24} strokeWidth={1.4} /><h3>Your organisation</h3>
-        {loading ? <p role="status">Loading organisations…</p> : orgs.length ? <ul className="organisation-list">{orgs.map(org => <li key={org.id}><Link className="organisation-list-main" to={'/organisations/' + org.id}><span>{org.name}<small>{org.member_count} {org.member_count === 1 ? 'member' : 'members'}</small></span><span className="tag">{org.role}</span></Link>{['owner', 'administrator'].includes(org.role) && <Link className="organisation-manage-link" to={'/organisations/' + org.id + '?manage=1'} aria-label={'Manage ' + org.name}>Manage</Link>}</li>)}</ul> : <p>Create a shared space for your class, club, or team.</p>}
+        {loading ? <p role="status">Loading organisations…</p> : orgs.length ? <ul className="organisation-list">{orgs.map(org => <li key={org.id}><Link className="organisation-list-main" to={'/organisations/' + org.id}><span>{org.name}<small>{org.member_count} {org.member_count === 1 ? 'member' : 'members'}</small></span><span className="tag">{org.role}</span></Link>{['owner', 'administrator'].includes(org.role) && <Link className="organisation-manage-link" to={'/organisations/' + org.id + '/manage'} aria-label={'Manage ' + org.name}>Manage</Link>}</li>)}</ul> : <p>Create a shared space for your class, club, or team.</p>}
         <button className="button button-secondary" onClick={() => { setMode('create'); setNotice('') }} aria-expanded={mode === 'create'}><Plus size={16} />Create organisation</button>
       </div>
       <div className="panel organisation-panel">

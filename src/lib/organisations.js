@@ -56,7 +56,27 @@ export async function organisationRequest(name, args = {}) {
     case 'join_organisation_group':
       if (!groupOrg?.members.some(member => member.student_id === previewUser.id)) throw new Error('Join the organisation before joining this group.')
       if (!group.members.some(member => member.student_id === previewUser.id)) group.members.push(me)
+      group.invitations = (group.invitations || []).filter(id => id !== previewUser.id)
       save(); return
+    case 'my_group_invitations':
+      if (!org) throw new Error('Join this organisation to view group invitations.')
+      return (org.groups || []).filter(item => item.invitations?.includes(previewUser.id)).map(item => ({ group_id: item.id, group_name: item.name }))
+    case 'organisation_group_invitations':
+      if (!group || !['owner', 'administrator'].includes(groupOrg.role)) throw new Error('Only organisation owners and administrators can view group invitations.')
+      return (group.invitations || []).map(id => groupOrg.members.find(member => member.student_id === id)).filter(Boolean)
+    case 'invite_organisation_group_member':
+      if (!group || !['owner', 'administrator'].includes(groupOrg.role)) throw new Error('Only organisation owners and administrators can invite group members.')
+      if (!groupOrg.members.some(member => member.student_id === args.target)) throw new Error('Choose a member of this organisation.')
+      if (group.members.some(member => member.student_id === args.target)) throw new Error('This student is already in the group.')
+      if (group.invitations?.includes(args.target)) throw new Error('This student already has a group invitation.')
+      group.invitations = [...(group.invitations || []), args.target]; save(); return
+    case 'respond_group_invitation':
+      if (!group?.invitations?.includes(previewUser.id)) throw new Error('Group invitation not found.')
+      if (args.accept_invite && !group.members.some(member => member.student_id === previewUser.id)) group.members.push(me)
+      group.invitations = group.invitations.filter(id => id !== previewUser.id); save(); return
+    case 'cancel_group_invitation':
+      if (!group || !['owner', 'administrator'].includes(groupOrg.role)) throw new Error('Only organisation owners and administrators can cancel group invitations.')
+      group.invitations = (group.invitations || []).filter(id => id !== args.target); save(); return
     case 'leave_organisation_group':
       if (group?.members.find(member => member.student_id === previewUser.id)?.role === 'group_head') throw new Error('Ask an administrator to assign another Group Head first.')
       if (group) { group.members = group.members.filter(member => member.student_id !== previewUser.id); delete group.shares[previewUser.id]; save() }
@@ -131,7 +151,7 @@ export async function organisationRequest(name, args = {}) {
       if (args.new_role) org.members = org.members.map(m => m.student_id === args.target ? { ...m, role: args.new_role } : m)
       else {
         org.members = org.members.filter(m => m.student_id !== args.target)
-        org.groups?.forEach(group => { group.members = group.members.filter(member => member.student_id !== args.target); delete group.shares[args.target] })
+        org.groups?.forEach(group => { group.members = group.members.filter(member => member.student_id !== args.target); group.invitations = (group.invitations || []).filter(id => id !== args.target); delete group.shares[args.target] })
       }
       sessionStorage.setItem(key, JSON.stringify(orgs.filter(item => item.members.some(m => m.student_id === previewUser.id))))
       return
