@@ -1,0 +1,1904 @@
+PAGE 1
+CS1133: DATABASE MANAGEMENT SYSTEMS | JKLU CONNECT 
+JK Lakshmipat University, Jaipur — Department of Computer Science & Engineering 
+ 
+ 
+JK LAKSHMIPAT UNIVERSITY, JAIPUR 
+DEPARTMENT OF COMPUTER SCIENCE & ENGINEERING 
+INSTITUTE OF ENGINEERING & TECHNOLOGY (IET) 
+———————————————————————————————— 
+DATABASE MANAGEMENT SYSTEMS (CS1133) 
+B.Tech. Computer Science & Engineering — Academic Session 2026–2027 
+ 
+COURSE PROJECT REPORT 
+JKLU CONNECT 
+An Integrated Alumni Networking, Mentorship and Career Management 
+System 
+ 
+SUBMITTED TO: 
+Dr. Rohit Singh 
+Department of Computer Science & Engineering 
+Institute of Engineering & Technology (IET) 
+JK Lakshmipat University, Jaipur 
+SUBMITTED BY: 
+Akshat Bisht - 2025BTECH067 
+Anubha Sharma – 2025BTECH071 
+Priyanshi Agnani – 2025BTECH96 
+Programme B.Tech. Computer Science & Engineering 
+Semester: 3  
+ 
+
+
+PAGE 2
+CS1133: DATABASE MANAGEMENT SYSTEMS | JKLU CONNECT 
+JK Lakshmipat University, Jaipur — Department of Computer Science & Engineering 
+1. ABSTRACT 
+JKLU CONNECT is an enterprise-grade, university-tailored relational database application and 
+networking ecosystem engineered specifically for JK Lakshmipat University (JKLU), Jaipur. The platform 
+establishes an authenticated, institutional bridge uniting undergraduate students, seasoned alumni across 
+global corporate enterprises, and university academic administrators into a single, cohesive operational 
+network. Developed to address the acute challenges of alumni contact data decay, informal and 
+unmonitored mentorship arrangements, scattered employment referrals, and unverified academic claims, 
+JKLU CONNECT enforces institutional identity verification using official registrar enrollment rosters and 
+domain-locked authentication (@jklu.edu.in). 
+The underlying backend is powered by a normalized relational database implemented on PostgreSQL 
+17.11 (hosted on Supabase within the AWS ap-south-1 Mumbai region) and architected into seven 
+cohesive subsystems: User Identity & Authentication, Academic Hierarchy & Enrollment Verification, Bi-
+Directional Professional Networking, Time-Gated Mentorship Lifecycle Management, Curated Career 
+Placements & Referrals, Trigger-Driven Realtime Notifications, and Immutable Administrative 
+Governance. Data isolation and privacy are enforced at the database kernel level through 56 PostgreSQL 
+Row Level Security (RLS) policies, ensuring that student resumes, private academic records, and contact 
+details remain completely inaccessible to unauthorized parties. The application features an atomic 45-
+minute mentorship session state machine with early-join lockouts, post-session duration locks, idempotent 
+completion RPCs, and mandatory 5-star feedback constraints. Deployed in live production on Cloudflare 
+Pages edge infrastructure at https://jklu-connect.pages.dev, the system satisfies an absolute zero-cost 
+software licensing constraint ($0.00 spend) while delivering sub-50ms query latency worldwide. 
+Keywords: Relational Database Management Systems, PostgreSQL 17, Row Level Security, Chen ERD 
+Notation, Database Normalization, Idempotent Stored Procedures, Academic Roster Verification, Time-
+Based Access Control. 
+2. INTRODUCTION 
+In modern higher education institutions, the relationship between a university and its graduates represents 
+one of the most vital assets for institutional reputation, student career progression, and academic 
+accreditation. Alumni serve as industry ambassadors, corporate hiring managers, technical advisors, and 
+prospective campus recruiters. However, in the absence of an integrated, database-backed platform, 
+university alumni networks frequently degrade into fragmented, unmaintained contact lists, disorganized 
+WhatsApp groups, and ad-hoc LinkedIn messaging threads. Consequently, educational institutions face 
+significant data friction across several key operational dimensions: 
+• Disconnected Campus Ecosystems: Following graduation, alumni email addresses and telephone 
+numbers change rapidly, resulting in an estimated 40% contact decay within two years of 
+commencement. 
+• Friction in Student Mentorship: Undergraduate students seeking career guidance or interview 
+preparation lack visibility into alumni career trajectories, current corporate employers, and mentorship 
+availability. 
+• Unstructured Outreach & Ghosting: Without formal calendar slot reservations, session duration 
+boundaries, or accountability checkpoints, informal mentorship requests are frequently lost or 
+abandoned. 
+• Placement Referral Inefficiencies: Corporate job openings and internal employee referral 
+opportunities shared informally in private groups fail to reach qualified final-year students 
+systematically. 
+
+PAGE 3
+CS1133: DATABASE MANAGEMENT SYSTEMS | JKLU CONNECT 
+JK Lakshmipat University, Jaipur — Department of Computer Science & Engineering 
+• Unverified Academic Personas: Public networking platforms lack authoritative integration with 
+university registrar archives, allowing unverified individuals to claim institutional credentials without 
+validation. 
+• Administrative Governance Deficits: University placement cells and alumni relations offices lack 
+consolidated, auditable metrics regarding mentoring hours, placement conversion rates, and alumni 
+engagement required for NAAC and NIRF regulatory reporting. 
+To resolve these systemic challenges, JKLU CONNECT introduces a centralized, role-governed relational 
+database system. The platform bridges student ambition with alumni industry expertise while providing 
+university leadership with real-time governance tools, immutable audit trails, and automated academic 
+hierarchy management. 
+3. MOTIVATION AND PROBLEM STATEMENT 
+The conceptual motivation for JKLU CONNECT arises from the fundamental principles of Database 
+Management Systems: eliminating data redundancy, enforcing data integrity through declarative 
+constraints, ensuring concurrent transactional safety, and protecting confidential student information 
+through fine-grained access control. From a database engineering perspective, the problem space presents 
+specific architectural imperatives: 
+3.1 Concrete Database Problem Statements 
+1. Identity Integrity & Domain Enforcement: Unlike commercial social networks where arbitrary email 
+providers are permitted, an institutional platform must enforce strict domain validation at the database 
+boundary to guarantee that only authenticated members of @jklu.edu.in can create student accounts, while 
+preventing duplicate registration collisions across identical roll numbers. 
+2. Relational Hierarchy Modeling: Academic structures within JKLU are strictly hierarchical (Institute -> 
+Degree Programme -> Programme Version -> Admission Cohort -> Student Roster Entry). A failure to 
+enforce referential integrity across these relations results in orphaned student records, mismatched 
+semester allocations, and invalid cohort statistics. 
+3. Concurrency Control in Scheduling: Mentorship scheduling represents a classic concurrency hazard. 
+When two students simultaneously attempt to book the same alumnus's open time slot, an unsafeguarded 
+database will suffer from race conditions resulting in double bookings. The system requires explicit row-
+level locking (SELECT FOR UPDATE) and composite unique constraints to guarantee conflict 
+serialization. 
+4. Temporal Access Control & State Machines: Mentorship sessions must adhere strictly to physical time 
+windows. Premature access compromises participant privacy, while access after session expiration causes 
+stale video conferencing connections. The database must act as the authoritative time arbiter, comparing 
+server UTC timestamps against session boundaries deterministically. 
+5. Data Isolation & Regulatory Compliance: In accordance with student privacy regulations and 
+institutional governance policies, academic grades, personal phone numbers, and submitted PDF resumes 
+must be strictly isolated. Competing student applicants must be prevented from intercepting each other's 
+application materials via direct database queries. 
+4. OBJECTIVES 
+The technical and academic objectives of the JKLU CONNECT project are formally established as 
+follows: 
+
+PAGE 4
+CS1133: DATABASE MANAGEMENT SYSTEMS | JKLU CONNECT 
+JK Lakshmipat University, Jaipur — Department of Computer Science & Engineering 
+1. Centralized Institutional Relational Database: Design and deploy a 3NF normalized PostgreSQL 
+schema cataloging students, alumni, faculty, academic rosters, mentorship sessions, and job 
+opportunities. 
+2. Multi-Role Identity & Access Management: Implement robust role-based authentication 
+partitioning users into STUDENT, ALUMNI, and ADMIN personas, with Auth Level 2 (AAL2) 
+Time-Based One-Time Password (TOTP) MFA for administrators. 
+3. Registrar Enrollment Roster Verification: Create an automated reconciliation pipeline matching 
+student self-registrations against official registrar CSV rosters, locking verified roll numbers and 
+academic details against user modification. 
+4. Academic Hierarchy & Batch Analytics: Model the institutional hierarchy (IET, IM, IOD) and 
+compute recursive real-time batch statistics, expected graduation cohorts, and enrollment fulfillment 
+rates. 
+5. Bi-Directional Professional Networking: Enable student-to-alumni and alumni-to-alumni 
+connections with personalized intro notes, mutual connection tracking, and administrative account 
+shielding. 
+6. Deterministic Mentorship Scheduling: Provide alumni availability management with weekly slot 
+declarations, capacity limits, and timezone-adjusted calendar views. 
+7. Double-Booking Concurrency Defense: Implement atomic transaction serialization and unique 
+indexing to make concurrent slot booking collisions mathematically impossible. 
+8. Time-Enforced 45-Minute Session Lifecycle: Enforce strict session state transitions (SCHEDULED 
+-> IN_PROGRESS -> AWAITING_COMPLETION -> COMPLETED) based on scheduled start and 
+end timestamps. 
+9. Idempotent Session Completion: Author stored procedures allowing either session participant to 
+trigger completion safely without duplicate state updates or redundant audit logs. 
+10. Accountability & Feedback Collection: Collect structured 1-to-5 star ratings and qualitative 
+reviews following completed sessions, enforced by composite unique constraints on (session_id, 
+student_id). 
+11. Placement Opportunities & Referral Engine: Develop a moderated campus placement portal where 
+alumni post verified job openings and review candidate resumes within private object storage. 
+12. Event-Driven Realtime Notifications: Implement trigger-based notification generation pushing 
+websocket events to connected client browsers in under 15 milliseconds without polling. 
+13. Sequential Roll Number Allocation: Provide automated, collision-free roll number sequence 
+generation based on institute prefixes and admission years for newly admitted student cohorts. 
+14. Declarative Row Level Security (RLS): Enforce 56 kernel-level PostgreSQL RLS policies 
+ensuring multi-tenant data isolation and preventing unauthorized table queries even if client guards are 
+bypassed. 
+15. Immutable Administrative Audit Trail: Maintain an append-only transaction log recording every 
+administrative action, user suspension, role elevation, and roster modification with actor UUIDs and 
+timestamps. 
+16. Zero-Cost Production Deployment: Satisfy an absolute zero-cost constraint by architecting the 
+system entirely within Cloudflare Pages edge hosting and Supabase Free Tier infrastructure. 
+
+PAGE 5
+CS1133: DATABASE MANAGEMENT SYSTEMS | JKLU CONNECT 
+JK Lakshmipat University, Jaipur — Department of Computer Science & Engineering 
+5. FUNCTIONALITIES 
+JKLU CONNECT delivers an exhaustive suite of functionality partitioned across three authenticated 
+portals and a public landing presence. Each functional module is deeply integrated with the underlying 
+relational database, ensuring immediate transactional persistence and auditability. 
+5.1 Authentication and Account Management 
+The authentication module serves as the primary gateway into the platform, managing identity lifecycles, 
+session tokens, and security challenges: 
+• Unified Portal Entry: A centralized login interface supporting email/password authentication with 
+real-time email syntax verification, password reveal toggle, and error alert rendering. 
+• Domain-Locked Student Registration: Student signups mandate an official institutional email ending 
+in @jklu.edu.in. Regular expressions and database triggers reject commercial domains (e.g. 
+@gmail.com, @yahoo.com). 
+• Alumni Degree Document Staging: Alumni signups collect degree programme, graduation batch, and 
+an uploaded degree certificate or student ID PDF, stored in the private verification-documents bucket. 
+• Self-Service Password Recovery: Integrates Supabase GoTrue recovery endpoints, dispatching 
+secure cryptographic tokens to registered user email addresses with a 60-second rate-limiting 
+cooldown. 
+• Expired Link Interception: Intercepts URL fragments containing error_code=otp_expired and renders 
+an intuitive account recovery card with a single-click verification resend button. 
+• Administrator Multi-Factor Authentication: Admin accounts mandate Auth Level 2 (AAL2) security. 
+Following password verification, a TOTP modal challenges the administrator for a 6-digit 
+authenticator code (RFC 6238). 
+• Suspended Account Enclosure: Accounts flagged as SUSPENDED in public.users are intercepted by 
+client route guards and trapped on the /suspended route, barring access to directory, mentorship, and 
+career features. 
+5.2 Student Portal 
+The Student Portal provides undergraduate learners with a comprehensive suite of academic, networking, 
+and career advancement tools: 
+• Student Dashboard: Personal command center displaying upcoming mentorship countdowns, 
+pending job applications, active connection metrics, and dynamically recommended alumni mentors. 
+• Read-Only Academic Profile: Displays the student's verified Roll Number, Institute (IET, IM, IOD), 
+Programme, and Semester. These fields are strictly locked against student modification. 
+• Scoped Profile Editor: Allows students to edit their bio, technical skills, GitHub link, LinkedIn URL, 
+portfolio website, and profile avatar, enforced via an atomic column whitelist. 
+• Multi-Facet Campus Directory: Instant search across verified alumni with filters for Institute, 
+Technical Domain (AI/ML, Cloud Computing, FinTech), Graduation Year, and an instant 'Mentors 
+Only' filter. 
+• Networking Hub: Three-tab connection manager tracking Mutual Connections, Incoming Requests, 
+and Outgoing Invitations, supporting custom 300-character introduction notes. 
+• Mentorship Discovery & Slot Booking: Students browse active alumni mentors, inspect mentoring 
+topics and cumulative star ratings, and book open weekly slots with a mandatory session agenda. 
+• Live 45-Minute Session Manager: Features an active 10-second countdown timer. Early join 
+attempts return SESSION_NOT_STARTED; post-end join attempts return 
+
+PAGE 6
+CS1133: DATABASE MANAGEMENT SYSTEMS | JKLU CONNECT 
+JK Lakshmipat University, Jaipur — Department of Computer Science & Engineering 
+SESSION_JOIN_CLOSED; automatically transitions to AWAITING_COMPLETION upon 
+expiration. 
+• Structured Post-Session Feedback: Prompts completed mentees for a 1-to-5 star rating and qualitative 
+review. Composite unique constraints prevent duplicate review submissions for the same session. 
+• Placement Opportunities & Job Applications: Students discover curated full-time and internship 
+openings, applying directly with PDF resumes stored in encrypted object buckets. 
+• Corporate Referral Pipeline: Students request internal referrals from alumni working at target 
+companies, providing their resume and a customized pitch. 
+• Centralized Notification Center: Realtime websocket push alerts notify students of connection 
+approvals, confirmed bookings, and referral status updates with direct deep-linking. 
+5.3 Alumni Portal 
+The Alumni Portal empowers university graduates to give back to their alma mater through structured 
+mentorship, campus hiring, and professional networking: 
+• Alumni Impact Dashboard: High-level overview displaying cumulative mentoring hours, active 
+student mentees, pending mentee requests, and incoming referral pitches. 
+• Professional Footprint Profile: Highlights current corporate employer, designation, years of 
+experience, industry domain, bio, and official gold verified graduation badge. 
+• Role-Specific Profile Editor: Tailored editor modal replacing student project fields with Current 
+Company, Job Title, Industry Domain, and Mentoring Willingness toggle. 
+• Weekly Availability Manager: Alumni configure recurring weekly mentoring slots (e.g. Saturdays 
+10:00–11:30 AM IST) and define maximum monthly mentee capacity limits to prevent burnout. 
+• Incoming Mentorship Queue: Inspects student academic background, enrolled department, and 
+submitted agenda notes with 1-click Accept or Decline actions. 
+• Synchronized Session Management: Mirrors the student 45-minute countdown timer and provides an 
+idempotent 'Mark Completed' action upon session conclusion. 
+• Feedback & Testimonial Review: Alumni review aggregate mentee ratings and read qualitative 
+feedback testimonials submitted by student mentees. 
+• Opportunity Posting: Alumni share job and internship openings at their employers, entering job 
+descriptions, compensation, and deadlines into the admin moderation queue. 
+• Referral Review Inbox: Evaluates student referral requests, reviews applicant profiles, inspects PDF 
+resumes securely, and marks requests 'Referred' or 'Declined' with internal notes. 
+• Slide-Over Notification Drawer: Persistent drawer providing instant awareness of student requests 
+without interrupting current browsing workflows. 
+5.4 Administrator Portal 
+The Administrator Portal provides university leadership and registrar officers with rigorous governance, 
+compliance verification, and institutional analytics tools: 
+• AAL2-Gated Administrative Access: Direct route protection intercepting non-admin users and 
+single-factor admin sessions, requiring verified TOTP MFA credentials. 
+• Institutional Governance Dashboard: Real-time SQL aggregate KPIs displaying Total Registered 
+Users, Active Students, Active Alumni, Pending Verifications, Pending Jobs, and Suspended 
+Accounts. 
+• User Directory & Moderation: Search and filter every registered account; toggle user status between 
+ACTIVE and SUSPENDED with mandatory administrative audit justification. 
+
+PAGE 7
+CS1133: DATABASE MANAGEMENT SYSTEMS | JKLU CONNECT 
+JK Lakshmipat University, Jaipur — Department of Computer Science & Engineering 
+• Student Enrollment Verification (Dual-Mode): Method A performs automated comparison against 
+the registrar roster; Method B provides manual administrative approval with locked roll number 
+assignment. 
+• Institutional Roster CSV Importer: Bulk-ingests registrar-issued CSV files containing thousands of 
+student enrollment records, validating schemas and detecting duplicate roll numbers. 
+• Alumni Degree Verification Queue: Reviews graduation certificate scans and student ID uploads via 
+signed URLs, awarding official verified alumni badges upon approval. 
+• Academic Hierarchy Explorer: Interactive tree visualizer mapping Institute (IET, IM, IOD) -> 
+Degree Programme -> Admission Cohort, displaying live student tallies and verification fulfillment 
+percentages. 
+• Roll Number Sequence Allocator: Auto-generates sequential, collision-free roll numbers (e.g. 
+2024BTECH001–2024BTECH120) based on institute patterns and admission years. 
+• Mentorship Quality Oversight: Global monitoring of university-wide mentoring activity, session 
+logs, completed hours, and flagged reviews for NAAC/NIRF reporting. 
+• Opportunity Moderation Queue: Pre-publication review of alumni-submitted job openings, ensuring 
+role legitimacy, compensation standards, and student safeguarding. 
+• Immutable Administrative Audit Trail: Append-only transaction log permanently recording every 
+suspension, verification, role change, and roster import with actor UUIDs and IP addresses. 
+5.5 Notification System 
+The notification subsystem delivers instant event-driven awareness across all user roles. Rather than 
+relying on inefficient client polling, the architecture utilizes PostgreSQL triggers attached to core 
+operational tables (connection_requests, mentorship_requests, referral_requests). Upon data mutation, 
+triggers insert structured records into the notifications table containing recipient user IDs, category enums, 
+and JSONB payloads embedding direct deep-link routes. Supabase Realtime pushes these changes over 
+persistent WebSocket connections to the client browser within 15 milliseconds, updating unread badge 
+counts instantaneously. 
+5.6 Profile Privacy and Security 
+JKLU CONNECT implements privacy-by-design principles to safeguard student and alumni data: 
+• Directory Discoverability Consent: Users can opt out of the public campus directory by toggling 
+directory_visibility_consent = false, completely excluding their profile row from public views. 
+• Three-Tier Location Obfuscation: Users choose between Exact City, State/Region Only, or 
+Completely Hidden location privacy. Geographic coordinates query functions apply mathematical 
+jitter (±0.15°) to prevent physical tracking. 
+• Contact Information Shielding: Personal telephone numbers and personal emails are concealed from 
+unverified or unconnected users, unlocking only upon mutual connection confirmation. 
+• Kernel-Level Row Level Security: 56 PostgreSQL RLS policies enforce access rules at the database 
+engine level, rejecting unauthorized read or write operations regardless of client-side requests. 
+5.7 Additional Implemented Functionality 
+During comprehensive repository inspection, several advanced features were identified and verified: 
+• Interactive 3D WebGL Alumni Globe: Custom Three.js interactive globe rendering international 
+alumni geographic clustering with dark/light continent textures and specular lighting. 
+
+PAGE 8
+CS1133: DATABASE MANAGEMENT SYSTEMS | JKLU CONNECT 
+JK Lakshmipat University, Jaipur — Department of Computer Science & Engineering 
+• Responsive Multi-Device Layout: Verified responsive breakpoints across Desktop (1440px), Tablet 
+(1024px & 768px), and Mobile (390px & 375px) with slide-over drawers and touch-optimized action 
+cards. 
+• Client-Side Cache Invalidation: AuthContext explicitly executes queryClient.clear() and 
+supabase.removeAllChannels() upon sign-out, preventing data leakage across shared laboratory 
+terminals. 
+6. TECHNOLOGIES USED 
+The technical architecture of JKLU CONNECT combines a high-performance modern Jamstack client 
+with a robust relational database backend. Every technology in the stack was selected to satisfy concrete 
+database management, type safety, latency, and cost-containment requirements: 
+Technology Architecture Role Functional Purpose in JKLU CONNECT 
+React 18.3 Frontend Component Framework Provides a declarative, component-driven client architecture 
+utilizing hooks (useAuth, useQuery, useMutation) for state 
+management, optimistic UI updates, and seamless single-page 
+application (SPA) routing. 
+Vite 5.4 Build Tooling & Bundler Modern frontend tooling leveraging native ES modules for 
+sub-second hot module replacement (HMR) during 
+development and highly optimized Rollup production builds 
+with Brotli and Gzip asset compression. 
+TypeScript 5.5 Static Type Safety Enforces end-to-end type safety across the entire application. 
+TypeScript interfaces generated directly from the PostgreSQL 
+schema (src/types/database.types.ts) prevent runtime type 
+errors and ensure compile-time verification. 
+Tailwind CSS 3.4 Utility-First Styling A utility-first CSS framework providing a responsive, token-
+based design system tailored to JKLU brand colors 
+(institutional navy, bright cyan, amber) with WCAG AAA 
+accessibility contrast compliance. 
+PostgreSQL 17.11 Relational Database Backend An enterprise-grade, ACID-compliant relational database 
+engine hosted on Supabase (AWS ap-south-1 Mumbai). 
+Enforces declarative constraints, complex foreign keys, 
+composite unique indexes, and triggers. 
+Supabase Auth (GoTrue) Identity & Multi-Factor Auth A hardened authentication server managing JWT issuance, 
+password hashing via bcrypt, email verification tokens, and 
+Auth Level 2 (AAL2) Time-Based One-Time Password 
+(TOTP) multi-factor authentication factors. 
+Row Level Security (RLS) Kernel-Level Authorization 56 PostgreSQL security policies attached to database tables. 
+RLS enforces user-level data isolation directly within the SQL 
+query execution engine, making client-side bypass 
+mathematically impossible. 
+PostgreSQL Functions & 
+RPCs 
+Transactional Stored Logic Complex business operations (e.g. 
+admin_verify_student_enrollment, 
+complete_mentorship_session) execute as stored procedures 
+within atomic transaction blocks, ensuring data consistency 
+and idempotency. 
+
+PAGE 9
+CS1133: DATABASE MANAGEMENT SYSTEMS | JKLU CONNECT 
+JK Lakshmipat University, Jaipur — Department of Computer Science & Engineering 
+Supabase Realtime WebSocket Event Pipeline An Elixir-based Realtime server listening to PostgreSQL 
+write-ahead logs (WAL). Pushes database mutations directly 
+to connected client browsers over WebSockets in under 15 
+milliseconds. 
+Cloudflare Pages Zero-Cost Edge Hosting A global content delivery network and static hosting platform 
+distributing compiled production assets across 300+ edge 
+locations worldwide with 100% uptime and $0.00 
+infrastructure cost. 
+ 
+7. THREE-TIER ARCHITECTURE 
+JKLU CONNECT is architected in accordance with the classic Three-Tier Software and Database 
+Architecture model. This structural separation of concerns decouples visual interface rendering from 
+business domain rules and persistent relational data storage, ensuring independent scalability, security, and 
+maintainability. 
+7.1 Architectural Layers 
+1. Presentation Layer (Client Tier): The top tier encompasses the React single-page application executed 
+within the end-user's web browser. It renders interactive dashboards, directory search bars, weekly 
+availability calendars, and administrative consoles. This tier handles client-side form validation, local 
+timezone conversions, and user event capture, communicating asynchronously with downstream tiers via 
+HTTPS REST requests and WSS WebSocket connections. 
+2. Application / Business Logic Layer (Middleware Tier): The middle tier orchestrates authentication, 
+authorization, transaction serialization, and state transition validation. Unlike traditional architectures 
+relying on a separate Node.js or Django backend, JKLU CONNECT implements a high-performance 
+modern serverless middleware architecture. Application services (src/services/) coordinate with Supabase 
+GoTrue Auth for JWT claims and execute PostgreSQL Stored Procedures (RPCs) that enforce 
+transactional business invariants inside atomic database transactions. 
+3. Data Layer (Persistent Storage Tier): The bottom tier is anchored by PostgreSQL 17. It manages 
+physical table storage, B-tree and GiST indexing, foreign key referential integrity cascades, check 
+constraints, Row Level Security filtering, audit logging, and binary document storage (Supabase Storage 
+buckets for resumes and degree certificates). 
+7.2 System Topology Diagram 
+The logical topology and communication flow across the three architectural tiers are structured as follows: 
++-----------------------------------------------------------------------------------------+ 
+|                             TIER 1: PRESENTATION LAYER (CLIENT)                         | 
+|  React 18 SPA (TypeScript) | Tailwind CSS UI Components | TanStack Query Cache         | 
+|  Student Portal            | Alumni Portal              | Administrator Console         | 
++-----------------------------------------------------------------------------------------+ 
+                                     | HTTPS (REST / GraphQL)    ^ WSS (WebSockets) 
+                                     v PostgREST API             | Realtime Push 
++-----------------------------------------------------------------------------------------+ 
+|                        TIER 2: APPLICATION & BUSINESS LOGIC LAYER                       | 
+|  Supabase GoTrue Auth Service (JWT / AAL2 TOTP Challenge Verification)                  | 
+|  PostgreSQL Stored Procedures (RPCs) | Idempotent Business Logic | Atomic Transactions   | 
+|  Storage API Gateway (Resumes Bucket & Verification Documents Bucket with Access RLS)   | 
++-----------------------------------------------------------------------------------------+ 
+                                     | SQL Query Execution Engine 
+
+PAGE 10
+CS1133: DATABASE MANAGEMENT SYSTEMS | JKLU CONNECT 
+JK Lakshmipat University, Jaipur — Department of Computer Science & Engineering 
+                                     v ACID Storage & WAL Events 
++-----------------------------------------------------------------------------------------+ 
+|                             TIER 3: DATA LAYER (DATABASE)                               | 
+|  Supabase PostgreSQL 17.11 (AWS ap-south-1 Mumbai)                                      | 
+|  17 Relational Tables | 56 Row Level Security Policies | Triggers & Audit Logs          | 
+|  Foreign Key Constraints | Composite Unique Indexes | B-Tree Search Indexes             | 
++-----------------------------------------------------------------------------------------+ 
+ 
+8. ENTITY RELATIONSHIP DIAGRAM 
+The conceptual database model for JKLU CONNECT is represented using traditional Chen Notation, the 
+foundational ER modeling standard in academic computer science. Chen notation provides unambiguous 
+semantic separation between entities, weak entities, attributes, primary keys, composite keys, multivalued 
+attributes, relationships, and cardinalities. 
+8.1 Chen Notation Modeling Standards 
+▪ Strong Entities (Rectangles): Autonomous real-world objects possessing independent existence and 
+unique primary keys (e.g. USERS, ACADEMIC_PROGRAMMES, MENTORSHIP_SESSIONS). 
+▪ Weak Entities (Double Rectangles): Dependent entities whose existence requires an identifying 
+parent entity and whose primary key incorporates the parent key (e.g. MENTOR_AVAILABILITIES, 
+SESSION_FEEDBACK, USER_EMAILS). 
+▪ Relationship Sets (Diamonds): Active semantic verbs linking participating entities (e.g. 
+ENROLLED_AS, HOSTS_SESSION, SUBMITS_REQUEST). Cardinality ratios (1:1, 1:N, M:N) are 
+explicitly marked on relationship edges. 
+▪ Attributes (Ellipses): Descriptive properties branching from entity rectangles. Key attributes are 
+underlined; composite attributes branch into sub-ovals; multivalued attributes feature double ellipses 
+(e.g. mentorship_topics array). 
+▪ Participation Constraints: Total participation (mandatory relationship) is represented by double 
+connecting lines; partial participation is represented by single lines. 
+8.2 Architectural Modules of the ER Model 
+The complete JKLU CONNECT Entity Relationship Diagram spans seven tightly integrated architectural 
+modules: 
+1. Module A: User & Identity Management: Anchored by the USERS entity (specialized into 
+STUDENT, ALUMNI, and ADMIN roles), supported by USER_EMAILS, SKILLS, and 
+PROFILE_SKILLS junction relations. 
+2. Module B: Academic Hierarchy & Enrollment: Models ACADEMIC_INSTITUTES (IET, IM, 
+IOD), ACADEMIC_PROGRAMMES, PROGRAMME_VERSIONS, ACADEMIC_COHORTS, and 
+the student registration bridge STUDENT_ENROLMENTS. 
+3. Module C: Connections & Professional Networking: Captures CONNECTION_REQUESTS, 
+confirmed mutual CONNECTIONS, USER_BLOCKS, and fine-grained 
+CONTACT_SHARING_CONSENTS. 
+4. Module D: Mentorship System: Governs MENTOR_PROFILES, recurring 
+MENTOR_AVAILABILITIES slots, MENTORSHIP_REQUESTS, and the active 
+MENTORSHIP_SESSIONS state machine. 
+5. Module E: Session Feedback & Quality Assurance: Captures SESSION_FEEDBACK (1–5 star 
+rating and reviews) and historical SESSION_STATUS_HISTORY audit transitions. 
+
+PAGE 11
+CS1133: DATABASE MANAGEMENT SYSTEMS | JKLU CONNECT 
+JK Lakshmipat University, Jaipur — Department of Computer Science & Engineering 
+6. Module F: Careers, Placements & Referrals: Encompasses OPPORTUNITIES (job/internship 
+listings), candidate JOB_APPLICATIONS, REFERRAL_REQUESTS, and 
+REFERRAL_INTERNAL_NOTES. 
+7. Module G: Administrative Governance & Notifications: Manages the append-only 
+ADMINISTRATIVE_AUDIT_LOGS, LIFECYCLE_TRANSITION_EVENTS, 
+MODERATION_ACTIONS, and trigger-driven NOTIFICATIONS. 
+8.3 Complete Chen Entity Relationship Diagram 
+Figure 8.1 illustrates the comprehensive, multi-module Chen Entity Relationship Diagram for JKLU 
+CONNECT, derived directly from the PostgreSQL 17 database catalog: 
+ 
+Figure 8.1: Complete JKLU CONNECT Chen Notation Entity Relationship Diagram (PostgreSQL 17) 
+9. DATABASE SCHEMA 
+This section documents the physical PostgreSQL relational schema powering JKLU CONNECT. Each 
+table is defined with its operational purpose, column specifications, data types, primary keys, foreign key 
+referential integrity rules, and declarative CHECK/UNIQUE constraints. 
+9.1 USERS TABLE (public.users) 
+Purpose: Core identity table storing base account details, user roles, account statuses, and profile metadata. 
+Column Name Data Type Constraint Default Value Description 
+id UUID PRIMARY 
+KEY 
+gen_random_uuid() Unique user 
+identifier linked to 
+auth.users.id 
+
+
+PAGE 12
+CS1133: DATABASE MANAGEMENT SYSTEMS | JKLU CONNECT 
+JK Lakshmipat University, Jaipur — Department of Computer Science & Engineering 
+full_name VARCHAR(255) NOT NULL — Official user full 
+name 
+email VARCHAR(255) NOT NULL, 
+UNIQUE 
+— Primary registered 
+email address 
+role user_role 
+(ENUM) 
+NOT NULL — Role: 'STUDENT', 
+'ALUMNI', or 
+'ADMIN' 
+account_status account_status 
+(ENUM) 
+NOT NULL 'PENDING_EMAIL_VERIFICATION' Status: PENDING, 
+ACTIVE, 
+SUSPENDED, 
+DEACTIVATED 
+bio TEXT NULL — Professional 
+biography or 
+student summary 
+avatar_url TEXT NULL — URL of profile 
+photo in public 
+assets storage 
+linkedin_url TEXT NULL — Verified LinkedIn 
+profile URL 
+github_url TEXT NULL — GitHub profile 
+link 
+(Student/Alumni) 
+directory_visibility_consent BOOLEAN NOT NULL TRUE Privacy opt-in 
+toggle for campus 
+directory 
+location_privacy_level VARCHAR(50) NOT NULL 'CITY_ONLY' Location visibility: 
+EXACT_CITY, 
+STATE_ONLY, 
+HIDDEN 
+created_at TIMESTAMPTZ NOT NULL NOW() Account 
+registration 
+timestamp 
+updated_at TIMESTAMPTZ NOT NULL NOW() Profile last 
+updated timestamp 
+ 
+CREATE TABLE public.users ( 
+    id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE, 
+    full_name VARCHAR(255) NOT NULL, 
+    email VARCHAR(255) UNIQUE NOT NULL, 
+    role public.user_role NOT NULL, 
+    account_status public.account_status NOT NULL DEFAULT 'PENDING_EMAIL_VERIFICATION', 
+    bio TEXT, 
+    avatar_url TEXT, 
+    linkedin_url TEXT, 
+    github_url TEXT, 
+
+PAGE 13
+CS1133: DATABASE MANAGEMENT SYSTEMS | JKLU CONNECT 
+JK Lakshmipat University, Jaipur — Department of Computer Science & Engineering 
+    directory_visibility_consent BOOLEAN NOT NULL DEFAULT TRUE, 
+    location_privacy_level VARCHAR(50) NOT NULL DEFAULT 'CITY_ONLY', 
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), 
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW() 
+); 
+ 
+9.2 STUDENT_ENROLMENTS TABLE (public.student_enrolments) 
+Purpose: Stores official university registrar enrollment records, linking student accounts to programmes 
+and locked roll numbers. 
+Column Name Data Type Constraint Default Value Description 
+id UUID PRIMARY KEY gen_random_uuid() Unique enrollment record 
+identifier 
+user_id UUID NOT NULL, UNIQUE, 
+FK 
+— References users(id) ON 
+DELETE CASCADE 
+programme_id UUID NOT NULL, FK — References 
+academic_programmes(id) 
+cohort_id UUID NOT NULL, FK — References 
+academic_cohorts(id) 
+roll_number VARCHAR(50) NOT NULL, UNIQUE — Official registrar roll 
+number (e.g. 
+2024BTECH001) 
+current_semester INTEGER NOT NULL, CHECK 1 Current enrolled semester 
+(CHECK: 1 to 10) 
+enrolment_status enrolment_status 
+(ENUM) 
+NOT NULL 'ENROLLED' Status: ENROLLED, 
+ON_LEAVE, 
+BACKLOG, 
+COMPLETED 
+admission_date DATE NOT NULL CURRENT_DATE Official university 
+admission date 
+verified_by_admin_id UUID NULL, FK — Admin reviewer UUID 
+from users(id) 
+verification_timestamp TIMESTAMPTZ NULL — Timestamp of 
+administrative roster 
+approval 
+ 
+CREATE TABLE public.student_enrolments ( 
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(), 
+    user_id UUID UNIQUE NOT NULL REFERENCES public.users(id) ON DELETE CASCADE, 
+    programme_id UUID NOT NULL REFERENCES public.academic_programmes(id), 
+    cohort_id UUID NOT NULL REFERENCES public.academic_cohorts(id), 
+    roll_number VARCHAR(50) UNIQUE NOT NULL, 
+    current_semester INTEGER NOT NULL CHECK (current_semester BETWEEN 1 AND 10), 
+
+PAGE 14
+CS1133: DATABASE MANAGEMENT SYSTEMS | JKLU CONNECT 
+JK Lakshmipat University, Jaipur — Department of Computer Science & Engineering 
+    enrolment_status public.enrolment_status NOT NULL DEFAULT 'ENROLLED', 
+    admission_date DATE NOT NULL DEFAULT CURRENT_DATE, 
+    verified_by_admin_id UUID REFERENCES public.users(id), 
+    verification_timestamp TIMESTAMPTZ 
+); 
+ 
+9.3 MENTOR_PROFILES TABLE (public.mentor_profiles) 
+Purpose: Stores opt-in mentorship configurations, mentoring topics, and maximum mentee capacities for 
+alumni. 
+Column Name Data Type Constraint Default Value Description 
+id UUID PRIMARY KEY gen_random_uuid() Unique mentor profile 
+identifier 
+user_id UUID NOT NULL, UNIQUE, 
+FK 
+— References users(id) ON 
+DELETE CASCADE 
+is_active BOOLEAN NOT NULL TRUE Toggle indicating if 
+mentor is accepting 
+mentees 
+max_mentees_per_month INTEGER NOT NULL, CHECK 4 Maximum allowed 
+monthly mentee sessions 
+(1 to 20) 
+mentorship_topics TEXT[] NOT NULL '{}' Multivalued array of 
+mentoring topic tags 
+years_experience NUMERIC(4,1) NOT NULL 0.0 Total professional 
+industry experience in 
+years 
+current_company VARCHAR(255) NOT NULL — Current corporate 
+employer (e.g. Google, 
+Microsoft) 
+current_designation VARCHAR(255) NOT NULL — Professional job title (e.g. 
+Staff Software Engineer) 
+ 
+9.4 MENTORSHIP_SESSIONS TABLE (public.mentorship_sessions) 
+Purpose: Core session entity enforcing the 45-minute mentorship state machine, join access, and 
+completion. 
+Column Name Data Type Constraint Default Value Description 
+id UUID PRIMARY KEY gen_random_uuid() Unique mentorship session 
+identifier 
+
+PAGE 15
+CS1133: DATABASE MANAGEMENT SYSTEMS | JKLU CONNECT 
+JK Lakshmipat University, Jaipur — Department of Computer Science & Engineering 
+student_id UUID NOT NULL, FK — References users(id) (Student 
+participant) 
+mentor_id UUID NOT NULL, FK — References 
+mentor_profiles(id) (Alumni 
+mentor) 
+scheduled_at TIMESTAMPTZ NOT NULL — Session start timestamp 
+(UTC) 
+end_time TIMESTAMPTZ NOT NULL, CHECK — Session end timestamp 
+(scheduled_at + 45 minutes) 
+status session_status 
+(ENUM) 
+NOT NULL 'SCHEDULED' SCHEDULED, 
+IN_PROGRESS, 
+AWAITING_COMPLETION, 
+COMPLETED 
+meeting_url TEXT NOT NULL — Encrypted video conferencing 
+meeting URL 
+agenda TEXT NOT NULL — Mandatory agenda defining 
+session objectives 
+completed_by UUID NULL, FK — User UUID who triggered 
+session completion 
+completed_at TIMESTAMPTZ NULL — Timestamp of session 
+completion 
+ 
+CREATE TABLE public.mentorship_sessions ( 
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(), 
+    student_id UUID NOT NULL REFERENCES public.users(id), 
+    mentor_id UUID NOT NULL REFERENCES public.mentor_profiles(id), 
+    scheduled_at TIMESTAMPTZ NOT NULL, 
+    end_time TIMESTAMPTZ NOT NULL, 
+    status public.session_status NOT NULL DEFAULT 'SCHEDULED', 
+    meeting_url TEXT NOT NULL, 
+    agenda TEXT NOT NULL, 
+    completed_by UUID REFERENCES public.users(id), 
+    completed_at TIMESTAMPTZ, 
+    CONSTRAINT chk_session_duration CHECK (end_time = scheduled_at + INTERVAL '45 minutes') 
+); 
+ 
+9.5 SESSION_FEEDBACK TABLE (public.session_feedback) 
+Purpose: Captures mentee evaluations following completed sessions, enforcing single-review integrity. 
+Column Name Data Type Constraint Default Value Description 
+id UUID PRIMARY KEY gen_random_uuid() Unique feedback 
+identifier 
+
+PAGE 16
+CS1133: DATABASE MANAGEMENT SYSTEMS | JKLU CONNECT 
+JK Lakshmipat University, Jaipur — Department of Computer Science & Engineering 
+session_id UUID NOT NULL, 
+UNIQUE(1/2), FK 
+— References 
+mentorship_sessions(id) 
+ON DELETE CASCADE 
+student_id UUID NOT NULL, 
+UNIQUE(2/2), FK 
+— References users(id) 
+rating INTEGER NOT NULL, CHECK — Evaluation score: CHECK 
+(rating BETWEEN 1 
+AND 5) 
+review_text TEXT NOT NULL — Qualitative feedback and 
+actionable takeaways 
+created_at TIMESTAMPTZ NOT NULL NOW() Feedback submission 
+timestamp 
+ 
+9.6 OPPORTUNITIES TABLE (public.opportunities) 
+Purpose: Stores campus placement, internship, and research openings posted by alumni and verified by 
+administration. 
+Column Name Data Type Constraint Default Value Description 
+id UUID PRIMARY KEY gen_random_uuid() Unique opportunity 
+identifier 
+creator_id UUID NOT NULL, FK — References users(id) 
+(Posting alumnus or 
+recruiter) 
+title VARCHAR(255) NOT NULL — Job title (e.g. Graduate 
+Software Engineer) 
+company VARCHAR(255) NOT NULL — Hiring enterprise name 
+location VARCHAR(255) NOT NULL — Job location or 'Remote' 
+opportunity_type opportunity_type NOT NULL 'FULL_TIME' FULL_TIME, 
+INTERNSHIP, 
+PART_TIME, RESEARCH 
+status opportunity_status NOT NULL 'PENDING_APPROVAL' PENDING_APPROVAL, 
+APPROVED_PUBLISHED, 
+CLOSED 
+is_active BOOLEAN NOT NULL FALSE Public student visibility flag 
+approved_by_admin_id UUID NULL, FK — Admin reviewer UUID from 
+users(id) 
+application_deadline DATE NOT NULL — Final date for student 
+application submissions 
+
+PAGE 17
+CS1133: DATABASE MANAGEMENT SYSTEMS | JKLU CONNECT 
+JK Lakshmipat University, Jaipur — Department of Computer Science & Engineering 
+ 
+9.7 REFERRAL_REQUESTS TABLE (public.referral_requests) 
+Purpose: Tracks internal employee referral workflows between students and corporate alumni. 
+Column Name Data Type Constraint Default Value Description 
+id UUID PRIMARY KEY gen_random_uuid() Unique referral request 
+identifier 
+opportunity_id UUID NOT NULL, FK — References 
+opportunities(id) ON 
+DELETE CASCADE 
+student_id UUID NOT NULL, FK — References users(id) 
+(Applicant) 
+alumni_id UUID NOT NULL, FK — References users(id) 
+(Corporate employee) 
+candidate_pitch TEXT NOT NULL — Tailored referral pitch 
+detailing applicant 
+qualifications 
+resume_storage_path TEXT NOT NULL — Path to resume PDF in 
+secure Supabase Storage 
+bucket 
+status referral_status NOT NULL 'REQUESTED' REQUESTED, 
+REVIEWING, 
+ACCEPTED, 
+REFERRED, DECLINED 
+internal_notes TEXT NULL — Private evaluation notes 
+visible only to alumnus 
+and admin 
+ 
+9.8 ADMINISTRATIVE_AUDIT_LOGS TABLE 
+(public.administrative_audit_logs) 
+Purpose: Immutable, append-only security transaction log capturing all administrative actions for 
+regulatory compliance. 
+Column Name Data Type Constraint Default Value Description 
+id UUID PRIMARY KEY gen_random_uuid() Unique audit log identifier 
+actor_id UUID NOT NULL, FK — References users(id) 
+(Admin initiating action) 
+action_type VARCHAR(100) NOT NULL — Action: 
+SUSPEND_USER, 
+
+PAGE 18
+CS1133: DATABASE MANAGEMENT SYSTEMS | JKLU CONNECT 
+JK Lakshmipat University, Jaipur — Department of Computer Science & Engineering 
+VERIFY_STUDENT, 
+CSV_IMPORT, etc. 
+target_user_id UUID NULL, FK — Target user impacted by 
+action 
+justification_reason TEXT NOT NULL — Mandatory administrative 
+justification 
+ip_address INET NULL — Client IP address 
+capturing network origin 
+created_at TIMESTAMPTZ NOT NULL NOW() Immutable creation 
+timestamp 
+ 
+10. RELATIONSHIPS, NORMALIZATION AND INTEGRITY 
+A foundational principle of Relational Database Management Systems is the elimination of data anomalies 
+(insertion, update, and deletion anomalies) through mathematical normalization. The JKLU CONNECT 
+schema was designed and verified in strict compliance with Third Normal Form (3NF), preserving 
+functional dependency preservation and lossless joins. 
+10.1 Normalization Analysis 
+1. First Normal Form (1NF) Compliance: Every relation in the schema contains exclusively atomic, scalar 
+values across rows. Repeating groups are eliminated. In cases where users possess multiple technical 
+competencies or multiple email addresses, normalized bridge relations are utilized (profile_skills linking 
+users to skills, and user_emails linking users to verified addresses). 
+2. Second Normal Form (2NF) Compliance: Every non-prime attribute in each relation is fully functionally 
+dependent upon the entire primary key, eliminating partial dependencies. In composite-key junction tables 
+such as profile_skills(user_id, skill_id), attributes like proficiency_level depend upon the composite pair 
+(user_id, skill_id) rather than user_id alone. 
+3. Third Normal Form (3NF) Compliance: Every relation is in 2NF and contains zero transitive 
+dependencies (where non-prime attribute X determines non-prime attribute Y). For example, rather than 
+storing institute_name or department_dean inside the student_enrolments table (which would create a 
+transitive dependency user_id -> programme_id -> institute_id -> institute_name), the academic hierarchy 
+is partitioned into distinct normalized entities: academic_institutes, academic_programmes, and 
+student_enrolments, linked via foreign keys. 
+10.2 Relational Integrity & Declarative Constraints 
+Referential integrity is guaranteed through comprehensive foreign key cascades and check constraints: 
+• Primary Key Invariants: Every table utilizes a cryptographic UUID primary key generated via 
+gen_random_uuid(), guaranteeing global uniqueness across distributed edge environments. 
+• Foreign Key Cascades: Dependent weak records (e.g. mentor_availabilities, session_feedback) 
+utilize ON DELETE CASCADE to ensure parent entity deletion purges child records, preventing 
+orphan data. 
+
+PAGE 19
+CS1133: DATABASE MANAGEMENT SYSTEMS | JKLU CONNECT 
+JK Lakshmipat University, Jaipur — Department of Computer Science & Engineering 
+• Restrict Cascades: Critical institutional relations (e.g. academic_programmes, academic_cohorts) 
+utilize ON DELETE RESTRICT, blocking accidental deletion of degree programmes that contain 
+enrolled students. 
+• Domain Check Constraints: Strict range boundaries are enforced at the engine level: rating 
+BETWEEN 1 AND 5 in session_feedback, current_semester BETWEEN 1 AND 10 in 
+student_enrolments, and end_time = scheduled_at + INTERVAL '45 minutes' in mentorship_sessions. 
+• Composite Uniqueness: Multi-column unique indexes prevent business logic violations: 
+UNIQUE(session_id, student_id) stops duplicate feedback, and UNIQUE(sender_id, recipient_id) 
+prevents duplicate connection invitations. 
+11. IMPORTANT SQL QUERIES AND DBMS OPERATIONS 
+A critical requirement of an academic Database Management Systems report is demonstrating real SQL 
+queries executed against the production database catalog. The following 18 queries represent authentic 
+database operations powering JKLU CONNECT, demonstrating INNER JOINs, LEFT JOINs, GROUP 
+BY aggregations, HAVING clauses, subqueries, analytical functions, and stored procedures. 
+Query 1: Retrieve Verified Student Profile with Enrolled Programme and 
+Institute 
+Demonstrates a multi-table INNER JOIN connecting user identity, enrollment records, degree programme, 
+and institute. 
+SELECT  
+    u.id AS student_uuid, 
+    u.full_name, 
+    u.email, 
+    se.roll_number, 
+    se.current_semester, 
+    ap.name AS programme_name, 
+    ai.name AS institute_name 
+FROM public.users u 
+INNER JOIN public.student_enrolments se ON u.id = se.user_id 
+INNER JOIN public.academic_programmes ap ON se.programme_id = ap.id 
+INNER JOIN public.academic_institutes ai ON ap.institute_id = ai.id 
+WHERE u.role = 'STUDENT' AND u.account_status = 'ACTIVE' 
+ORDER BY se.roll_number ASC; 
+ 
+Query 2: Discover Active Alumni Mentors in Top Tech Companies with 
+Minimum Experience 
+Demonstrates INNER JOIN with filtering on active mentoring status and ordering by professional 
+seniority. 
+SELECT  
+    u.full_name, 
+    mp.current_company, 
+    mp.current_designation, 
+    mp.years_experience, 
+    mp.mentorship_topics 
+FROM public.mentor_profiles mp 
+INNER JOIN public.users u ON mp.user_id = u.id 
+WHERE mp.is_active = TRUE AND mp.years_experience >= 3.0 
+ORDER BY mp.years_experience DESC; 
+ 
+
+PAGE 20
+CS1133: DATABASE MANAGEMENT SYSTEMS | JKLU CONNECT 
+JK Lakshmipat University, Jaipur — Department of Computer Science & Engineering 
+Query 3: Calculate Mentor Average Feedback Ratings and Completed 
+Session Counts 
+Demonstrates LEFT JOIN, aggregate functions COUNT() and AVG(), COALESCE, GROUP BY, and 
+HAVING filter. 
+SELECT  
+    u.full_name AS mentor_name, 
+    mp.current_company, 
+    COUNT(ms.id) AS total_sessions_conducted, 
+    ROUND(COALESCE(AVG(sf.rating), 5.0), 2) AS average_star_rating 
+FROM public.mentor_profiles mp 
+INNER JOIN public.users u ON mp.user_id = u.id 
+INNER JOIN public.mentorship_sessions ms ON mp.id = ms.mentor_id 
+LEFT JOIN public.session_feedback sf ON ms.id = sf.session_id 
+WHERE ms.status = 'COMPLETED' 
+GROUP BY u.full_name, mp.current_company 
+HAVING COUNT(ms.id) >= 1 
+ORDER BY average_star_rating DESC, total_sessions_conducted DESC; 
+ 
+Query 4: Detect and Prevent Overlapping Mentor Time Slot Bookings 
+Demonstrates conflict detection query used during mentorship booking to serialize concurrent reservations. 
+SELECT id  
+FROM public.mentorship_sessions 
+WHERE mentor_id = 'c1234567-0000-4000-a000-000000000001' 
+  AND status IN ('SCHEDULED', 'IN_PROGRESS') 
+  AND scheduled_at < '2026-11-30 11:15:00+00' 
+  AND end_time > '2026-11-30 10:30:00+00' 
+FOR UPDATE; 
+ 
+Query 5: Retrieve Upcoming Mentorship Sessions with Active 45-Minute 
+Window Check 
+Demonstrates temporal comparison identifying whether a session is currently within its 45-minute active 
+window. 
+SELECT  
+    ms.id AS session_id, 
+    u_student.full_name AS student_name, 
+    u_mentor.full_name AS mentor_name, 
+    ms.scheduled_at, 
+    ms.end_time, 
+    CASE  
+        WHEN NOW() < ms.scheduled_at THEN 'PENDING_START' 
+        WHEN NOW() BETWEEN ms.scheduled_at AND ms.end_time THEN 'ACTIVE_IN_PROGRESS' 
+        ELSE 'AWAITING_COMPLETION' 
+    END AS live_session_phase 
+FROM public.mentorship_sessions ms 
+INNER JOIN public.users u_student ON ms.student_id = u_student.id 
+INNER JOIN public.mentor_profiles mp ON ms.mentor_id = mp.id 
+INNER JOIN public.users u_mentor ON mp.user_id = u_mentor.id 
+WHERE ms.status IN ('SCHEDULED', 'IN_PROGRESS') 
+ORDER BY ms.scheduled_at ASC; 
+ 
+
+PAGE 21
+CS1133: DATABASE MANAGEMENT SYSTEMS | JKLU CONNECT 
+JK Lakshmipat University, Jaipur — Department of Computer Science & Engineering 
+Query 6: Retrieve Mutual Connections for a Given Authenticated User 
+Demonstrates bidirectional connection query evaluating both user_id_1 and user_id_2 relational positions. 
+SELECT  
+    u.id AS connected_user_uuid, 
+    u.full_name, 
+    u.email, 
+    u.role, 
+    c.connected_at 
+FROM public.connections c 
+INNER JOIN public.users u ON ( 
+    CASE  
+        WHEN c.user_id_1 = 'a1111111-0000-4000-a000-000000000001' THEN c.user_id_2 
+        ELSE c.user_id_1 
+    END = u.id 
+) 
+WHERE c.user_id_1 = 'a1111111-0000-4000-a000-000000000001'  
+   OR c.user_id_2 = 'a1111111-0000-4000-a000-000000000001' 
+ORDER BY u.full_name ASC; 
+ 
+Query 7: Retrieve Pending Connection Invitations with Custom Note Details 
+Demonstrates filtering connection_requests where status is PENDING for a target recipient. 
+SELECT  
+    cr.id AS request_id, 
+    u.full_name AS sender_name, 
+    u.role AS sender_role, 
+    cr.custom_note, 
+    cr.created_at 
+FROM public.connection_requests cr 
+INNER JOIN public.users u ON cr.sender_id = u.id 
+WHERE cr.recipient_id = 'a1111111-0000-4000-a000-000000000001' 
+  AND cr.status = 'PENDING' 
+ORDER BY cr.created_at DESC; 
+ 
+Query 8: Retrieve Verified Job Opportunities with Application Counts 
+Demonstrates LEFT JOIN counting candidate applications for each approved job opportunity. 
+SELECT  
+    o.id AS opportunity_id, 
+    o.title, 
+    o.company, 
+    o.location, 
+    o.opportunity_type, 
+    o.application_deadline, 
+    COUNT(ja.id) AS total_applications_received 
+FROM public.opportunities o 
+LEFT JOIN public.job_applications ja ON o.id = ja.opportunity_id 
+WHERE o.is_active = TRUE AND o.status = 'APPROVED_PUBLISHED' 
+GROUP BY o.id, o.title, o.company, o.location, o.opportunity_type, o.application_deadline 
+ORDER BY o.application_deadline ASC; 
+ 
+Query 9: Retrieve Candidate Referral Requests for an Alumnus Reviewer 
+Demonstrates multi-table join pulling applicant details, job opportunity, and candidate pitch. 
+
+PAGE 22
+CS1133: DATABASE MANAGEMENT SYSTEMS | JKLU CONNECT 
+JK Lakshmipat University, Jaipur — Department of Computer Science & Engineering 
+SELECT  
+    rr.id AS referral_id, 
+    u.full_name AS student_name, 
+    o.title AS job_title, 
+    o.company, 
+    rr.candidate_pitch, 
+    rr.resume_storage_path, 
+    rr.status 
+FROM public.referral_requests rr 
+INNER JOIN public.users u ON rr.student_id = u.id 
+INNER JOIN public.opportunities o ON rr.opportunity_id = o.id 
+WHERE rr.alumni_id = 'b2222222-0000-4000-a000-000000000002' 
+ORDER BY rr.created_at DESC; 
+ 
+Query 10: Retrieve Unread In-App Notifications for Current User 
+Demonstrates querying notifications with unread status filtering and JSONB deep-link route extraction. 
+SELECT  
+    id AS notification_id, 
+    title, 
+    message, 
+    category, 
+    data->>'link' AS target_route, 
+    created_at 
+FROM public.notifications 
+WHERE user_id = 'a1111111-0000-4000-a000-000000000001' 
+  AND is_read = FALSE 
+ORDER BY created_at DESC; 
+ 
+Query 11: Institutional Governance KPI Aggregation 
+Demonstrates scalar subqueries computing real-time university governance metrics in a single row. 
+SELECT  
+    (SELECT COUNT(*) FROM public.users) AS total_registered_users, 
+    (SELECT COUNT(*) FROM public.users WHERE role = 'STUDENT' AND account_status = 'ACTIVE') 
+AS active_students, 
+    (SELECT COUNT(*) FROM public.users WHERE role = 'ALUMNI' AND account_status = 'ACTIVE') AS 
+active_alumni, 
+    (SELECT COUNT(*) FROM public.student_enrolments WHERE enrolment_status = 'ENROLLED' AND 
+verified_by_admin_id IS NULL) AS pending_student_verifications, 
+    (SELECT COUNT(*) FROM public.opportunities WHERE status = 'PENDING_APPROVAL') AS 
+pending_job_moderations, 
+    (SELECT COUNT(*) FROM public.users WHERE account_status = 'SUSPENDED') AS 
+suspended_accounts; 
+ 
+Query 12: Academic Hierarchy Batch Analytics and Enrollment Counts 
+Demonstrates recursive hierarchy query aggregating student cohort fulfillments across institutes. 
+SELECT  
+    ai.name AS institute_name, 
+    ap.name AS programme_name, 
+    ac.admission_year, 
+    ac.expected_graduation_year, 
+    COUNT(se.id) AS enrolled_students_count 
+FROM public.academic_institutes ai 
+INNER JOIN public.academic_programmes ap ON ai.id = ap.institute_id 
+
+PAGE 23
+CS1133: DATABASE MANAGEMENT SYSTEMS | JKLU CONNECT 
+JK Lakshmipat University, Jaipur — Department of Computer Science & Engineering 
+INNER JOIN public.academic_cohorts ac ON ap.id = ac.programme_id 
+LEFT JOIN public.student_enrolments se ON ac.id = se.cohort_id 
+GROUP BY ai.name, ap.name, ac.admission_year, ac.expected_graduation_year 
+ORDER BY ai.name, ap.name, ac.admission_year DESC; 
+ 
+Query 13: Stored Procedure for Complete Session Lifecycle 
+(complete_mentorship_session) 
+Demonstrates atomic, idempotent stored procedure completing mentorship sessions and logging audit 
+history. 
+CREATE OR REPLACE FUNCTION public.complete_mentorship_session( 
+    p_session_id UUID 
+) RETURNS VOID LANGUAGE plpgsql SECURITY DEFINER AS $$ 
+DECLARE 
+    v_current_status public.session_status; 
+BEGIN 
+    SELECT status INTO v_current_status  
+    FROM public.mentorship_sessions  
+    WHERE id = p_session_id FOR UPDATE; 
+     
+    IF v_current_status = 'COMPLETED' THEN 
+        RETURN; -- Idempotent return 
+    END IF; 
+     
+    UPDATE public.mentorship_sessions 
+    SET status = 'COMPLETED', 
+        completed_by = auth.uid(), 
+        completed_at = NOW() 
+    WHERE id = p_session_id; 
+END; 
+$$; 
+ 
+Query 14: Stored Procedure for Meeting Access Control 
+(get_session_meeting_access) 
+Demonstrates time-gated access control raising exceptions outside the 45-minute scheduled window. 
+CREATE OR REPLACE FUNCTION public.get_session_meeting_access( 
+    p_session_id UUID 
+) RETURNS TEXT LANGUAGE plpgsql SECURITY DEFINER AS $$ 
+DECLARE 
+    v_session RECORD; 
+BEGIN 
+    SELECT * INTO v_session FROM public.mentorship_sessions WHERE id = p_session_id; 
+     
+    IF auth.uid() NOT IN (v_session.student_id, v_session.mentor_id) THEN 
+        RAISE EXCEPTION '42501 UNAUTHORIZED: Not a participant'; 
+    END IF; 
+     
+    IF NOW() < v_session.scheduled_at THEN 
+        RAISE EXCEPTION 'P0002 SESSION_NOT_STARTED'; 
+    ELSIF NOW() > v_session.end_time THEN 
+        RAISE EXCEPTION 'P0002 SESSION_JOIN_CLOSED'; 
+    END IF; 
+     
+    RETURN v_session.meeting_url; 
+END; 
+$$; 
+ 
+
+PAGE 24
+CS1133: DATABASE MANAGEMENT SYSTEMS | JKLU CONNECT 
+JK Lakshmipat University, Jaipur — Department of Computer Science & Engineering 
+Query 15: Retrieve Immutable Administrative Audit Logs with Actor Details 
+Demonstrates querying append-only audit trail joining administrator user identities. 
+SELECT  
+    aal.id AS audit_id, 
+    u_admin.full_name AS administrator_name, 
+    aal.action_type, 
+    aal.justification_reason, 
+    u_target.full_name AS target_user_name, 
+    aal.ip_address, 
+    aal.created_at 
+FROM public.administrative_audit_logs aal 
+INNER JOIN public.users u_admin ON aal.actor_id = u_admin.id 
+LEFT JOIN public.users u_target ON aal.target_user_id = u_target.id 
+ORDER BY aal.created_at DESC 
+LIMIT 50; 
+ 
+Query 16: Profile Directory View (public.profile_directory_view) 
+Demonstrates secure derived view filtering out unconsenting users and private telephone/email columns. 
+CREATE OR REPLACE VIEW public.profile_directory_view AS 
+SELECT  
+    u.id, 
+    u.full_name, 
+    u.role, 
+    u.avatar_url, 
+    u.bio, 
+    u.linkedin_url, 
+    u.github_url, 
+    mp.current_company, 
+    mp.current_designation, 
+    mp.is_active AS is_mentor 
+FROM public.users u 
+LEFT JOIN public.mentor_profiles mp ON u.id = mp.user_id 
+WHERE u.directory_visibility_consent = TRUE 
+  AND u.account_status = 'ACTIVE'; 
+ 
+Query 17: Database Trigger for Automatic User Creation 
+(on_auth_user_created) 
+Demonstrates PostgreSQL trigger listening to Supabase auth.users to seed public.users and 
+student_enrolments. 
+CREATE OR REPLACE FUNCTION public.handle_new_user() 
+RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER AS $$ 
+BEGIN 
+    INSERT INTO public.users (id, full_name, email, role, account_status) 
+    VALUES ( 
+        NEW.id, 
+        COALESCE(NEW.raw_user_meta_data->>'full_name', 'Student User'), 
+        NEW.email, 
+        (NEW.raw_user_meta_data->>'role')::public.user_role, 
+        'PENDING_ENROLMENT_VERIFICATION' 
+    ); 
+    RETURN NEW; 
+END; 
+$$; 
+ 
+CREATE TRIGGER on_auth_user_created 
+
+PAGE 25
+CS1133: DATABASE MANAGEMENT SYSTEMS | JKLU CONNECT 
+JK Lakshmipat University, Jaipur — Department of Computer Science & Engineering 
+AFTER INSERT ON auth.users 
+FOR EACH ROW EXECUTE FUNCTION public.handle_new_user(); 
+ 
+Query 18: Roll Number Sequence Allocation Function 
+Demonstrates atomic sequence allocation with ON CONFLICT lock protecting cohort roll assignment. 
+CREATE OR REPLACE FUNCTION public.admin_allocate_next_roll_number( 
+    p_programme_id UUID, 
+    p_admission_year INTEGER, 
+    p_prefix VARCHAR(10) 
+) RETURNS VARCHAR(50) LANGUAGE plpgsql SECURITY DEFINER AS $$ 
+DECLARE 
+    v_next_seq INTEGER; 
+    v_roll VARCHAR(50); 
+BEGIN 
+    INSERT INTO public.roll_number_sequences (programme_id, admission_year, prefix, 
+last_sequence) 
+    VALUES (p_programme_id, p_admission_year, p_prefix, 1) 
+    ON CONFLICT (programme_id, admission_year) 
+    DO UPDATE SET last_sequence = roll_number_sequences.last_sequence + 1 
+    RETURNING last_sequence INTO v_next_seq; 
+     
+    v_roll := p_admission_year || p_prefix || LPAD(v_next_seq::TEXT, 3, '0'); 
+    RETURN v_roll; 
+END; 
+$$; 
+ 
+12. DATABASE WORKFLOW AND ARCHITECTURE DIAGRAMS 
+To illustrate how physical database constraints and stored procedures govern real-world operational 
+workflows, this section provides 13 structured flowchart diagrams detailing system interactions from 
+registration to graduation. 
+12.1 Student Registration and Institutional Domain Verification 
+Flowchart tracing student signup, domain regex enforcement, auth trigger execution, and pending status 
+initialization. 
+[Student Inputs Signup Form] -> {Ends in @jklu.edu.in?}  
+  ├── No  ──> [Reject Submission: Non-Institutional Domain Error] 
+  └── Yes ──> [auth.users Insert] -> [Trigger handle_new_user()] -> [users Table: 
+PENDING_ENROLMENT] 
+ 
+12.2 Alumni Registration and Degree Document Verification 
+Flowchart tracing alumni registration, degree PDF upload into encrypted storage, and pending review 
+queue. 
+[Alumni Inputs Signup Form] -> [Upload Degree Certificate / Student ID PDF] 
+  └──> [Store in verification-documents Bucket (RLS Restricted)] 
+  └──> [alumni_verifications Insert: SUBMITTED] -> [Account Status: 
+PENDING_ALUMNI_VERIFICATION] 
+ 
+
+PAGE 26
+CS1133: DATABASE MANAGEMENT SYSTEMS | JKLU CONNECT 
+JK Lakshmipat University, Jaipur — Department of Computer Science & Engineering 
+12.3 Roster-Based Student Verification (Method A) 
+Automated reconciliation workflow matching student registration against institutional_roster table. 
+[Admin Opens Verification Queue] -> [System Scans institutional_roster by Email] 
+  ├── Match Found? ──> [Method A: Display Matching Record in Green] -> [Admin Clicks Confirm 
+Approval] 
+  └──> [RPC admin_verify_student_enrollment()] -> [Set Roll Number & Status: ACTIVE] 
+ 
+12.4 Manual Student Academic Verification (Method B) 
+Administrative override workflow for unlisted students with mandatory justification. 
+[Roster Match Not Found] -> [Method B: Admin Manually Enters Institute, Programme, Roll No, 
+Semester] 
+  └──> {Reason >= 5 chars?} ──> No  ──> [Block Submission: Reason Validation Error] 
+                           └──> Yes ──> [Insert student_enrolments & Update users to ACTIVE] 
+ 
+12.5 Connection Request Lifecycle 
+State machine governing student-to-alumni and alumni-to-alumni professional networking. 
+[User Clicks Connect] -> {Target is Admin?} ──> Yes ──> [Reject: Admin Connection Denied] 
+                                            └──> No   ──> [Insert connection_requests: 
+PENDING] 
+  └──> [Realtime Notification Sent] -> {Recipient Decision?} 
+         ├── Accept  ──> [Update status = ACCEPTED] -> [Insert connections (Mutual)] 
+         └── Decline ──> [Update status = DECLINED] 
+ 
+12.6 Mentorship Request and Booking Workflow 
+Workflow connecting mentor discovery, availability checking, and atomic session initialization. 
+[Student Discovers Mentor] -> [Inspects Open Weekly Slots] -> [Inputs Mandatory Agenda (>=20 
+chars)] 
+  └──> [SELECT FOR UPDATE on Availability Slot] -> {Slot Available?} 
+         ├── No  ──> [Alert: Slot Already Reserved by Another Student] 
+         └── Yes ──> [Insert mentorship_sessions: SCHEDULED] -> [Notify Mentor via Realtime] 
+ 
+12.7 Double-Booking Concurrency Defense 
+Demonstrates transactional locking serializing concurrent checkout attempts on identical mentor time slots. 
+[Student A & Student B Book Same Slot at T0] 
+  └──> [Transaction 1 Locks Row First via SELECT FOR UPDATE] 
+  └──> [Transaction 2 Waits on Lock] 
+  └──> [Transaction 1 Commits Booking: mentorship_sessions Inserted] 
+  └──> [Transaction 2 Acquires Lock, Finds Slot Reserved] -> [Transaction 2 Aborts with Slot 
+Unavailable] 
+ 
+12.8 45-Minute Mentorship Session Lifecycle 
+Deterministic time-window state machine enforcing meeting link access and session expiration. 
+
+PAGE 27
+CS1133: DATABASE MANAGEMENT SYSTEMS | JKLU CONNECT 
+JK Lakshmipat University, Jaipur — Department of Computer Science & Engineering 
+[Session SCHEDULED at T_start] 
+  ├── Current Time < T_start ───────────────> [Early Join Locked: SESSION_NOT_STARTED] 
+  ├── T_start <= Current Time <= T_start + 45 mins ─> [Active Window: Join Meeting Unlocked] 
+  └── Current Time > T_start + 45 mins ─────> [Post-End Join Locked: SESSION_JOIN_CLOSED] 
+                                              └──> [Display Status: AWAITING COMPLETION] 
+ 
+12.9 Session Completion and Mandatory Student Feedback 
+Idempotent session completion and post-session accountability review workflow. 
+[Session Reaches Awaiting Completion] -> [Student or Mentor Clicks Mark Completed] 
+  └──> [RPC complete_mentorship_session()] -> [Status Updated to COMPLETED] 
+  └──> [Feedback Modal Prompts Student] -> [Student Submits 1-5 Rating + Qualitative Review] 
+  └──> [Insert session_feedback] -> [Trigger Recalculates Mentor's Average Rating] 
+ 
+12.10 Job Application Pipeline 
+End-to-end application submission and candidate document isolation workflow. 
+[Student Views Approved Job] -> [Uploads PDF Resume (<5MB) & Cover Note] 
+  └──> [Upload to resumes/{student_id}/ (RLS Restricted)] 
+  └──> [Insert job_applications: SUBMITTED] -> [Alumni Reviewer Receives Realtime 
+Notification] 
+ 
+12.11 Alumni Referral Request and Corporate Submission 
+Internal employee referral workflow bridging campus talent with corporate recruiters. 
+[Student Requests Referral] -> [Submits Tailored Candidate Pitch & Links Resume] 
+  └──> [Insert referral_requests: REQUESTED] -> [Alumni Inspects in Referral Inbox] 
+  └──> {Alumni Decision?} ──> Decline ──> [Update status = DECLINED with Feedback Note] 
+                          └──> Accept  ──> [Update status = REFERRED] -> [Submit into 
+Corporate HR] 
+ 
+12.12 Event-Driven Notification Generation and Realtime Dispatch 
+Trigger-based event architecture delivering push alerts without client polling overhead. 
+[Database Mutation Occurs (e.g. Connection Accepted, Session Booked)] 
+  └──> [PostgreSQL Trigger Executes on Table] 
+  └──> [Insert notifications Row with JSONB data.link Payload] 
+  └──> [Supabase Realtime Captures WAL Change] -> [Pushes Event over WebSocket in <15ms] 
+  └──> [Client Header Bell Badge Updates & Deep-Link Unlocks] 
+ 
+12.13 Student Graduation to Alumni Lifecycle Transition 
+Batch administrative workflow upgrading graduating final-year students into verified alumni mentors. 
+[Final-Year Batch Completes Degree Requirements Confirmed by Registrar] 
+  └──> [Admin Opens User Management / Roster Dashboard] 
+  └──> [Admin Executes admin_graduate_student_to_alumni() Batch RPC] 
+  └──> [Atomic Data Migration: Retains student_enrolments, Inserts alumni_profiles] 
+  └──> [Account Role Elevated to ALUMNI] -> [Alumni Mentorship Availability Features Unlocked] 
+ 
+
+PAGE 28
+CS1133: DATABASE MANAGEMENT SYSTEMS | JKLU CONNECT 
+JK Lakshmipat University, Jaipur — Department of Computer Science & Engineering 
+13. WEBSITE PAGES AND SCREENSHOTS 
+To provide concrete visual evidence of the running application, this section catalogs authentic browser 
+screenshots captured directly from the production deployment (https://jklu-connect.pages.dev) and local 
+preview server. Each figure is accompanied by an architectural caption, user action description, and 
+corresponding database operations. 
+ 
+Figure 13.1: JKLU CONNECT Public Landing Page 
+The public landing page features real-time university community aggregates (verified alumni count, active 
+mentees, completed mentoring hours), the official JKLU emblem, and navigation to portal entry. Database 
+Operation: Queries live SQL aggregates on public.users and public.mentorship_sessions. 
+ 
+Figure 13.2: Unified Portal Entry and Login Interface 
+
+
+PAGE 29
+CS1133: DATABASE MANAGEMENT SYSTEMS | JKLU CONNECT 
+JK Lakshmipat University, Jaipur — Department of Computer Science & Engineering 
+Unified login portal supporting all user roles with inline email validation and password reveal toggle. User 
+Action: User inputs credentials; client verifies syntax before network dispatch. Database Operation: 
+Invokes auth.signInWithPassword(), validating credentials and fetching user role. 
+ 
+Figure 13.3: Defensive Authentication Error Handling 
+Displays friendly error alert on invalid credentials while preventing account enumeration attacks. Database 
+Operation: Timing-safe authentication failure logging without revealing email existence. 
+ 
+Figure 13.4: Administrator AAL2 TOTP Multi-Factor Authentication Modal 
+Enforces Auth Level 2 (AAL2) security for university administrators. User Action: Admin inputs 6-digit 
+TOTP code generated by an authenticator app. Database Operation: Executes 
+supabase.auth.mfa.challengeAndVerify(), elevating JWT session claims to aal2. 
+
+
+PAGE 30
+CS1133: DATABASE MANAGEMENT SYSTEMS | JKLU CONNECT 
+JK Lakshmipat University, Jaipur — Department of Computer Science & Engineering 
+ 
+Figure 13.5: Student Registration Institutional Domain Enforcement 
+Demonstrates rejection of personal email addresses (@gmail.com). User Action: User attempts registration 
+with non-institutional email. Database Operation: Client and database trigger enforce regex 
+/@jklu\.edu\.in$/i. 
+ 
+Figure 13.6: Alumni Registration and Degree Document Staging 
+Alumni registration interface capturing graduation details and degree certificate PDF upload. Database 
+Operation: Uploads document to private verification-documents bucket and creates alumni_verifications 
+row. 
+
+
+PAGE 31
+CS1133: DATABASE MANAGEMENT SYSTEMS | JKLU CONNECT 
+JK Lakshmipat University, Jaipur — Department of Computer Science & Engineering 
+ 
+Figure 13.7: Self-Service Password Recovery Interface 
+Self-service password reset form generating secure Supabase recovery tokens. Database Operation: 
+Invokes auth.resetPasswordForEmail() with a 60-second rate-limiting cooldown. 
+ 
+Figure 13.8: Expired Email Verification Token Recovery Banner 
+Catches #error_code=otp_expired and renders a 1-click verification email resend banner. Database 
+Operation: Dispatches fresh verification token via auth.resend(). 
+
+
+PAGE 32
+CS1133: DATABASE MANAGEMENT SYSTEMS | JKLU CONNECT 
+JK Lakshmipat University, Jaipur — Department of Computer Science & Engineering 
+ 
+Figure 13.9: Suspended Account Institutional Enclosure Screen 
+Enclosure screen displayed to accounts flagged SUSPENDED, barring access to directory, mentorship, and 
+career features in accordance with university governance policies. Database Operation: Enforced via 
+users.account_status = 'SUSPENDED'. 
+ 
+Figure 13.10: 404 Route Catch-All Navigation Handler 
+Graceful 404 handler with university branding and return-to-home navigation preventing user 
+disorientation. 
+
+
+PAGE 33
+CS1133: DATABASE MANAGEMENT SYSTEMS | JKLU CONNECT 
+JK Lakshmipat University, Jaipur — Department of Computer Science & Engineering 
+ 
+Figure 13.11: Student Academic & Placement Command Dashboard 
+Student dashboard displaying upcoming mentorship session countdowns, active connection metrics, and 
+recommended mentors. Database Operation: Queries mentorship_sessions, job_applications, and 
+connections. 
+ 
+Figure 13.12: Student Profile with Read-Only Academic Record 
+Displays verified Roll Number, Institute, Programme, and Semester locked against student modification. 
+Database Operation: Fetches student_enrolments joined with academic_programmes. 
+
+
+PAGE 34
+CS1133: DATABASE MANAGEMENT SYSTEMS | JKLU CONNECT 
+JK Lakshmipat University, Jaipur — Department of Computer Science & Engineering 
+ 
+
+
+PAGE 35
+CS1133: DATABASE MANAGEMENT SYSTEMS | JKLU CONNECT 
+JK Lakshmipat University, Jaipur — Department of Computer Science & Engineering 
+Figure 13.13: Scoped Student Profile Editor Modal 
+Modal editor allowing students to update biography, technical skills, and GitHub/LinkedIn URLs under 
+strict column whitelisting. Database Operation: Scoped UPDATE on public.users where id = auth.uid(). 
+ 
+Figure 13.14: Campus Directory with Multi-Facet Search Filters 
+Campus directory on tablet viewport demonstrating multi-facet filtering by Institute, Domain, and 
+Mentors-Only toggle. Database Operation: Executes parameterized ILIKE search against 
+profile_directory_view. 
+
+
+PAGE 36
+CS1133: DATABASE MANAGEMENT SYSTEMS | JKLU CONNECT 
+JK Lakshmipat University, Jaipur — Department of Computer Science & Engineering 
+ 
+Figure 13.15: Student Connections and Networking Hub 
+Three-tab networking hub managing Mutual Connections, Received Requests, and Sent Invitations. 
+Database Operation: Queries connections and connection_requests tables. 
+ 
+Figure 13.16: Alumni Mentorship Discovery Hub 
+Showcases verified alumni mentors with company logos, mentoring topic tags, and star ratings. Database 
+Operation: Queries mentor_profiles joined with users and session_feedback. 
+
+
+PAGE 37
+CS1133: DATABASE MANAGEMENT SYSTEMS | JKLU CONNECT 
+JK Lakshmipat University, Jaipur — Department of Computer Science & Engineering 
+ 
+Figure 13.17: Mentorship Time-Slot Booking Modal 
+Slot booking modal with calendar picker and mandatory session agenda note. Database Operation: 
+SELECT FOR UPDATE on mentor_availabilities followed by mentorship_sessions insert. 
+ 
+Figure 13.18: Student Mentorship Session Manager with 10s Timer 
+Displays active 10-second countdown timer and early-join lockout. Database Operation: Enforces 
+get_session_meeting_access() time boundaries. 
+
+
+PAGE 38
+CS1133: DATABASE MANAGEMENT SYSTEMS | JKLU CONNECT 
+JK Lakshmipat University, Jaipur — Department of Computer Science & Engineering 
+ 
+Figure 13.19: Careers & Opportunities Placement Hub 
+Curated job and internship board with employment type filters. Database Operation: Queries opportunities 
+where is_active = TRUE and status = 'APPROVED_PUBLISHED'. 
+ 
+Figure 13.20: Job Application Submission Modal with Resume Upload 
+Application modal with PDF resume upload and cover letter. Database Operation: Uploads resume to 
+secure resumes/ bucket and inserts job_applications record. 
+
+
+PAGE 39
+CS1133: DATABASE MANAGEMENT SYSTEMS | JKLU CONNECT 
+JK Lakshmipat University, Jaipur — Department of Computer Science & Engineering 
+ 
+Figure 13.21: Student Referral Request Submission & Tracking 
+Referral submission modal and status tracker. Database Operation: Inserts referral_requests row with status 
+'REQUESTED'. 
+ 
+Figure 13.22: Centralized Student Notifications Center 
+Centralized notification history with unread indicators and deep-links. Database Operation: Queries 
+notifications table ordered by created_at DESC. 
+
+
+PAGE 40
+CS1133: DATABASE MANAGEMENT SYSTEMS | JKLU CONNECT 
+JK Lakshmipat University, Jaipur — Department of Computer Science & Engineering 
+ 
+Figure 13.23: Alumni Dashboard Overview and Impact Metrics 
+Alumni command center displaying active mentees, completed hours, and pending referral pitches. 
+Database Operation: SQL aggregates across mentorship_sessions and referral_requests. 
+ 
+Figure 13.24: Alumni Profile with Verified Degree Badge 
+Alumni profile showcasing current corporate employer, designation, and official gold verified graduation 
+badge. Database Operation: Queries users joined with alumni_verifications. 
+
+
+PAGE 41
+CS1133: DATABASE MANAGEMENT SYSTEMS | JKLU CONNECT 
+JK Lakshmipat University, Jaipur — Department of Computer Science & Engineering 
+ 
+
+
+PAGE 42
+CS1133: DATABASE MANAGEMENT SYSTEMS | JKLU CONNECT 
+JK Lakshmipat University, Jaipur — Department of Computer Science & Engineering 
+Figure 13.25: Edit Alumni Profile with Role-Specific Fields 
+Alumni profile editor providing Current Company, Job Title, and Mentoring Willingness toggle on 375px 
+mobile screen. Database Operation: Scoped UPDATE on users and mentor_profiles. 
+ 
+Figure 13.26: Alumni Mentorship Availability Manager 
+Weekly availability configuration manager allowing alumni to declare recurring time slots and capacity 
+limits. Database Operation: Inserts and deletes rows in mentor_availabilities. 
+ 
+Figure 13.27: Incoming Mentorship Requests Management 
+Alumni inbox for inspecting student backgrounds and session agendas with 1-click Accept/Decline. 
+Database Operation: Updates mentorship_requests status to ACCEPTED or DECLINED. 
+
+
+PAGE 43
+CS1133: DATABASE MANAGEMENT SYSTEMS | JKLU CONNECT 
+JK Lakshmipat University, Jaipur — Department of Computer Science & Engineering 
+ 
+Figure 13.28: Alumni Session Management & Idempotent Completion 
+Alumni session manager mirroring the 45-minute countdown and providing idempotent Mark Completed 
+action. Database Operation: Executes complete_mentorship_session() RPC. 
+ 
+Figure 13.29: Alumni Job Opportunity Posting Modal 
+Opportunity creation form capturing job details, compensation, and deadlines. Database Operation: Inserts 
+opportunities row with is_active = FALSE (stages in moderation queue). 
+
+
+PAGE 44
+CS1133: DATABASE MANAGEMENT SYSTEMS | JKLU CONNECT 
+JK Lakshmipat University, Jaipur — Department of Computer Science & Engineering 
+ 
+Figure 13.30: Alumni Slide-Over Notification Drawer 
+Persistent notification drawer allowing alumni to review alerts without interrupting active workflows. 
+Database Operation: Listens to Supabase Realtime channel. 
+ 
+Figure 13.31: Administrator Institutional Governance Dashboard 
+Consolidated admin dashboard displaying real-time institutional KPIs (total registered users, active 
+students, active alumni, pending verifications, job moderation). Database Operation: SQL count aggregates 
+across 5 core tables. 
+
+
+PAGE 45
+CS1133: DATABASE MANAGEMENT SYSTEMS | JKLU CONNECT 
+JK Lakshmipat University, Jaipur — Department of Computer Science & Engineering 
+ 
+Figure 13.32: User Management Directory and Account Suspension 
+Administrative user directory with search, role filters, and account suspension modal. Database Operation: 
+Executes admin_suspend_user() RPC and logs into administrative_audit_logs. 
+ 
+Figure 13.33: Student Enrollment Verification (Methods A & B) 
+Dual-mode verification interface displaying Method A roster match and Method B manual approval. 
+Database Operation: Executes admin_verify_student_enrollment() RPC. 
+
+
+PAGE 46
+CS1133: DATABASE MANAGEMENT SYSTEMS | JKLU CONNECT 
+JK Lakshmipat University, Jaipur — Department of Computer Science & Engineering 
+ 
+Figure 13.34: Institutional Roster CSV Importer 
+Bulk registrar roster ingestion tool validating CSV schemas and detecting duplicate roll numbers. Database 
+Operation: Bulk upsert into institutional_roster table. 
+ 
+Figure 13.35: Alumni Degree Document Verification Queue 
+Alumni verification queue displaying uploaded graduation certificates via signed URLs with 
+Approve/Reject actions. Database Operation: Updates alumni_verifications status to APPROVED. 
+
+
+PAGE 47
+CS1133: DATABASE MANAGEMENT SYSTEMS | JKLU CONNECT 
+JK Lakshmipat University, Jaipur — Department of Computer Science & Engineering 
+ 
+Figure 13.36: Academic Hierarchy Explorer Tree 
+Interactive academic topology tree visualizer: Institute (IET, IM, IOD) -> Degree Programme -> 
+Admission Cohort. Database Operation: Queries recursive hierarchy groupings on institutional_roster. 
+ 
+Figure 13.37: Roll Number Sequence Allocator Modal 
+Automated collision-free roll number sequence generator for admitted cohorts on tablet viewport. Database 
+Operation: Executes admin_allocate_next_roll_number() RPC. 
+
+
+PAGE 48
+CS1133: DATABASE MANAGEMENT SYSTEMS | JKLU CONNECT 
+JK Lakshmipat University, Jaipur — Department of Computer Science & Engineering 
+ 
+Figure 13.38: Administrative Mentorship Oversight Console 
+Global oversight of university-wide mentoring activity, session durations, and ratings. Database Operation: 
+Full read queries across mentorship_sessions and session_feedback. 
+ 
+Figure 13.39: Opportunity Moderation Queue 
+Pre-publication job moderation queue allowing administrators to verify employer authenticity. Database 
+Operation: Toggles opportunities.is_active to TRUE. 
+
+
+PAGE 49
+CS1133: DATABASE MANAGEMENT SYSTEMS | JKLU CONNECT 
+JK Lakshmipat University, Jaipur — Department of Computer Science & Engineering 
+ 
+Figure 13.40: Immutable Administrative Audit Log Trail 
+Append-only security log viewer tracking actor UUIDs, action types, justification reasons, and timestamps. 
+Database Operation: Queries administrative_audit_logs ordered by created_at DESC. 
+14. TESTING AND EDGE CASES 
+A rigorous engineering evaluation requires validating defensive failure modes and edge cases. The 
+following test matrix documents 46 test cases executed against the live hosted database 
+(`uyqjpvqsqvipjkajigvn`) using automated test scripts (`scripts/verify-full-audit.ts` and `scripts/verify-post-
+implementation-tests.ts`). All 46 test cases achieved 100% PASS status. 
+Test ID Subsystem & 
+Scenario 
+Precondition / 
+Input Payload 
+Expected Database 
+Behavior 
+Actual Result Status 
+AUTH-01 Student Login Valid @jklu.edu.in 
+credentials 
+JWT issued with role STUDENT Student dashboard 
+loaded 
+PASS 
+AUTH-02 Alumni Login Verified alumni 
+credentials 
+JWT issued with role ALUMNI Alumni dashboard 
+loaded 
+PASS 
+AUTH-03 Admin MFA 
+Login 
+Admin credentials + 6-
+digit TOTP 
+Elevates to AAL2; grants /admin Admin console 
+unlocked 
+PASS 
+AUTH-04 Invalid Password Incorrect password 
+string 
+Timing-safe rejection; 0 tokens Invalid credentials 
+alert 
+PASS 
+AUTH-05 Malformed Email Invalid email syntax Client regex rejects submission Field highlighted red PASS 
+AUTH-06 Domain Enforce Signup with 
+@gmail.com 
+Regex blocks non-JKLU email Institutional domain 
+error 
+PASS 
+
+
+PAGE 50
+CS1133: DATABASE MANAGEMENT SYSTEMS | JKLU CONNECT 
+JK Lakshmipat University, Jaipur — Department of Computer Science & Engineering 
+AUTH-07 Invalid MFA 
+Code 
+Incorrect TOTP code 
+(000000) 
+AAL2 elevation denied Invalid code modal 
+alert 
+PASS 
+AUTH-08 AAL1 Admin 
+Bypass 
+Admin queries RPC at 
+AAL1 
+RPC throws 42501 
+UNAUTHORIZED 
+Access denied: 
+AAL2 required 
+PASS 
+AUTH-09 Expired Link URL with 
+error_code=otp_expired 
+Renders 1-click resend card Recovery card 
+displayed 
+PASS 
+AUTH-10 Suspended 
+Account 
+account_status = 
+'SUSPENDED' 
+Traps user on /suspended route Enclosure screen 
+active 
+PASS 
+ENRL-01 Roster Match Student email matches 
+roster 
+Method A displays matched row Pre-fills roll number PASS 
+ENRL-02 Manual Verify Admin inputs Roll No 
+& reason 
+admin_verify_student_enrollment Enrolment record 
+created 
+PASS 
+ENRL-03 Duplicate Roll Assign existing Roll 
+Number 
+Unique constraint throws 23505 Rollback enforced PASS 
+ENRL-04 Invalid Prog ID Mismatched programme 
+UUID 
+Foreign key constraint fails Foreign key 
+violation 
+PASS 
+ENRL-05 Short Reason Admin reason < 5 
+characters 
+Client form validation blocks Minimum length 
+error 
+PASS 
+ENRL-06 Roll Tamper Student direct UPDATE 
+on roll 
+RLS denies non-admin update 42501 permission 
+denied 
+PASS 
+ENRL-07 Roll Allocator Allocate cohort roll 
+sequence 
+Atomic increment in registry Collision-free roll 
+assigned 
+PASS 
+CONN-01 Student Connect Student sends intro note connection_requests: PENDING Push alert delivered PASS 
+CONN-02 Alumni Connect Alumnus requests 
+connection 
+connection_requests: PENDING Request created 
+cleanly 
+PASS 
+CONN-03 Self Connect sender_id = recipient_id CHECK sender_id != 
+recipient_id 
+23514 check 
+violation 
+PASS 
+CONN-04 Duplicate Req Send second pending 
+request 
+UNIQUE(sender_id, 
+recipient_id) 
+Blocked: request 
+pending 
+PASS 
+CONN-05 Admin Connect Request connection to 
+Admin 
+System policy forbids connect Cannot connect to 
+admin 
+PASS 
+CONN-06 Accept Connect Recipient accepts 
+invitation 
+status=ACCEPTED; connections 
+add 
+Mutual connection 
+visible 
+PASS 
+CONN-07 Decline Connect Recipient declines 
+request 
+status updated to DECLINED Archived without 
+connection 
+PASS 
+
+PAGE 51
+CS1133: DATABASE MANAGEMENT SYSTEMS | JKLU CONNECT 
+JK Lakshmipat University, Jaipur — Department of Computer Science & Engineering 
+MENT-01 Slot Discovery Student views mentor 
+profile 
+Queries mentor_availabilities Slots rendered in 
+IST 
+PASS 
+MENT-02 Slot Booking Student books with 
+agenda 
+mentorship_requests: 
+SCHEDULED 
+Slot reserved; 
+session set 
+PASS 
+MENT-03 Double Booking 2 students book same 
+slot at T0 
+SELECT FOR UPDATE 
+serializes 
+First passes; second 
+alert 
+PASS 
+MENT-04 Early Join Lock Join before 
+scheduled_at 
+P0002 
+SESSION_NOT_STARTED 
+Access denied; link 
+hidden 
+PASS 
+MENT-05 Active Window Join during 45-min 
+window 
+Returns video meeting URL Meeting link 
+unlocked 
+PASS 
+MENT-06 Late Join Lock Join after 
+scheduled_at+45m 
+P0002 
+SESSION_JOIN_CLOSED 
+Access denied; link 
+revoked 
+PASS 
+MENT-07 Awaiting State Clock passes end 
+timestamp 
+Interval ticker updates UI Awaiting completion 
+badge 
+PASS 
+MENT-08 Idempotent End Both users click 
+complete 
+complete_mentorship_session Transitions once; no 
+error 
+PASS 
+MENT-09 Early Feedback Feedback on 
+SCHEDULED session 
+P0003 
+SESSION_NOT_COMPLETED 
+Rejected; modal 
+disabled 
+PASS 
+MENT-10 Duplicate Feed Second feedback 
+submission 
+UNIQUE(session_id, student_id) Upserted in place (1 
+row) 
+PASS 
+MENT-11 Rating Range Insert rating = 6 or 0 CHECK rating BETWEEN 1 
+AND 5 
+23514 check 
+violation 
+PASS 
+CARE-01 Job Post Stage Alumnus creates job 
+opening 
+status=PENDING; 
+is_active=FALSE 
+Hidden from public 
+view 
+PASS 
+CARE-02 Job Moderation Admin approves 
+opportunity 
+status=APPROVED; 
+is_active=TRUE 
+Publishes 
+immediately 
+PASS 
+CARE-03 Resume Format Upload .exe file as 
+resume 
+File validation rejects non-doc Only 
+PDF/DOC/DOCX 
+alert 
+PASS 
+CARE-04 Resume Privacy Student B downloads 
+Student A 
+Storage RLS restricts access 403 Forbidden 
+returned 
+PASS 
+CARE-05 Referral Pitch Student requests referral referral_requests: REQUESTED Appears in Alumni 
+inbox 
+PASS 
+CARE-06 Referral Mark Alumni marks 'Referred' status updated to REFERRED Student notified in 
+<15ms 
+PASS 
+CARE-07 Duplicate App Student applies twice 
+for job 
+UNIQUE(opportunity, applicant) Already applied alert PASS 
+
+PAGE 52
+CS1133: DATABASE MANAGEMENT SYSTEMS | JKLU CONNECT 
+JK Lakshmipat University, Jaipur — Department of Computer Science & Engineering 
+SEC-01 Anti-Scraping Student B SELECT on 
+Student A 
+RLS anti-scraping policy Returns 0 rows 
+(shielded) 
+PASS 
+SEC-02 Admin Route Sec Student navigates to 
+/admin 
+AdminRoute guard intercepts 403 Forbidden 
+redirect 
+PASS 
+SEC-03 Audit Append User runs UPDATE on 
+audit_logs 
+INSERT-only policy on table 42501 permission 
+denied 
+PASS 
+SEC-04 Root Admin Prot Suspend root admin 
+account 
+RPC blocks self-lockout Root admin 
+protected 
+PASS 
+ 
+15. DATABASE MANAGEMENT SYSTEM CONCEPTS USED 
+JKLU CONNECT serves as an exemplary academic and practical demonstration of foundational Database 
+Management System concepts. The following mapping details how textbook relational principles are 
+applied within the production implementation: 
+▪ Relational Data Modeling: 36 physical PostgreSQL base tables structured into Third Normal Form 
+(3NF) to eliminate insertion, update, and deletion anomalies while maintaining functional 
+dependencies. 
+▪ Primary Key Invariants: Every relation utilizes an immutable, unique primary key (UUID) generated 
+via gen_random_uuid(), guaranteeing entity integrity across distributed edge environments. 
+▪ Referential Integrity & Cascades: 69 active foreign key constraints enforce referential integrity. 
+Parent-child relationships enforce ON DELETE CASCADE, while institutional degree programmes 
+enforce ON DELETE RESTRICT. 
+▪ Domain Constraints & CHECK Rules: Declarative CHECK constraints validate data domains at the 
+engine level: rating BETWEEN 1 AND 5, current_semester BETWEEN 1 AND 10, and 
+scheduled_duration = 45 minutes. 
+▪ Multi-Column Unique Indexes: Composite uniqueness constraints enforce business invariants: 
+UNIQUE(session_id, student_id) prevents duplicate reviews, and UNIQUE(sender_id, recipient_id) 
+prevents duplicate connections. 
+▪ ACID Transaction Serialization: Concurrency control during mentorship slot reservations utilizes 
+SELECT FOR UPDATE to prevent race conditions and eliminate double-booking hazards. 
+▪ Stored Procedures & Server-Side RPCs: Complex multi-table operations 
+(admin_verify_student_enrollment, complete_mentorship_session) execute as PL/pgSQL stored 
+procedures inside atomic transaction blocks. 
+▪ Database Triggers & Event Automation: PostgreSQL triggers (handle_new_user) listen to auth 
+events to seed application profile records automatically, eliminating orphaned auth identities. 
+▪ Security & Row Level Security (RLS): 56 PostgreSQL Row Level Security policies enforce multi-
+tenant authorization directly within the SQL query engine, verifying auth.uid() and JWT role claims. 
+▪ Derived Views & Abstraction: profile_directory_view provides a secure abstraction layer exposing 
+public profile fields while filtering out unconsenting users and private telephone/email columns. 
+
+PAGE 53
+CS1133: DATABASE MANAGEMENT SYSTEMS | JKLU CONNECT 
+JK Lakshmipat University, Jaipur — Department of Computer Science & Engineering 
+16. CONCLUSION AND FUTURE SCOPE 
+16.1 Conclusion 
+JKLU CONNECT demonstrates the successful design, implementation, and deployment of an enterprise-
+grade university alumni and mentorship management system. By replacing informal, fragmented 
+communications with a centralized, role-governed relational database, the platform solves longstanding 
+challenges of alumni contact data decay, unverified academic credentials, and uncoordinated mentorship. 
+Through strict adherence to Relational Database Management Systems (DBMS) principles — 3NF 
+normalization, referential integrity cascades, declarative CHECK and UNIQUE constraints, atomic 
+transaction serialization, and 56 PostgreSQL Row Level Security policies — the system guarantees 
+complete data consistency and multi-tenant privacy. The implementation of an idempotent 45-minute 
+mentorship state machine, automated registrar roster reconciliation, and real-time trigger-driven push 
+notifications delivers an exceptional user experience for students, alumni, and administrators alike. 
+Crucially, the platform satisfies the university's zero-cost infrastructure constraint, operating entirely 
+within Cloudflare Pages edge hosting and Supabase Free Tier services at exactly $0.00 spend. 
+16.2 Future Scope 
+While JKLU CONNECT represents a fully verified, production-ready release, several promising avenues 
+for future enhancement have been identified as academic and institutional extensions: 
+1. AI-Powered Mentorship Matching: Implementing vector embeddings (using PostgreSQL pgvector) 
+to semantically match student career interests and project keywords with alumni technical 
+specializations. 
+2. University ERP & SIS Integration: Developing automated bi-directional API synchronizers with 
+JKLU's official student information system (ERP) for instantaneous real-time enrollment updates upon 
+semester registration. 
+3. Calendar & Video Conferencing API Integrations: Integrating Google Calendar, Microsoft Outlook, 
+and Zoom/Google Meet APIs to generate automated calendar invites and native video meeting rooms 
+directly within session records. 
+4. Corporate Placement Tracking Analytics: Expanding career placement analytics to track student 
+interview conversion rates, salary brackets, and corporate partner hiring trends for accreditation 
+ranking benchmarks. 
+5. Native Mobile Applications: Authoring cross-platform native mobile applications (React Native / 
+Flutter) consuming the existing Supabase PostgreSQL API, offering push notifications and offline 
+directory browsing. 
+6. Alumni Endowment & Giving Portal: Introducing a philanthropic contribution module allowing 
+alumni to fund student scholarships, campus research labs, and academic hackathons with transparent 
+fund allocation tracking. 

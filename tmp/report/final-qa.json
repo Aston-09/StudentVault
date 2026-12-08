@@ -1,0 +1,11 @@
+{
+  "pages": 12,
+  "words": 2929,
+  "bytes": 2591916,
+  "active_tables": 17,
+  "active_tables_missing_from_report": [],
+  "rls_enabled_tables": 18,
+  "unit_tests_passed": 9,
+  "isolated_database_suites_passed": 4,
+  "credential_strings_present": false
+}

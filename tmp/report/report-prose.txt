@@ -1,0 +1,93 @@
+Student Vault brings a student's certificates, project work and academic profile into one web application. Students maintain their own collection and share it through college, university or company organisations. Groups organise selected work within these shared spaces, while separate domain and identity checks support organisation verification.
+
+The application uses React and Supabase with a PostgreSQL relational database, authenticated access and private file storage. This report explains the implemented features, system workflow, entity relationships, database constraints and validation results.
+
+Project reviewed on 30 November 2026
+
+Students often keep certificates in downloads folders, project files in separate drives and portfolio links in messages. Preparing a record for a course, club or placement review then requires collecting the same information again. Student Vault keeps those records together and connects them to shared academic and professional spaces.
+
+Maintain an organised personal portfolio; describe each project through its timeline, technologies and contribution; support organisation membership and group collections; and enforce ownership, role boundaries and file access in the database.
+
+A student needs a browser, an internet connection and an account. The personal workspace provides certificate and project collections, profile settings and account recovery. Shared spaces add organisation registration, invitations, a member directory, group participation and verification. Owners and administrators manage their own organisations; platform administrators handle verification review.
+
+Student Vault is a React single-page application. The browser talks to Supabase Auth, database APIs, stored procedures and Storage. Organisation rules are enforced in PostgreSQL functions; two server-side Edge Functions generate domain tokens and check DNS records. The live frontend is hosted on Vercel.
+
+Figure 2. Managed backend architecture. Most operations use Supabase APIs directly; the project does not require a separate custom application server.
+
+Figure 3. The main journey from account access to personal records and shared portfolio views.
+
+The browser validates required fields, file types and size, then uploads the file to the student's folder. It saves the related database row and refreshes the collection. A project also saves a cover image and technology-role rows. File storage and row writes are separate operations, so they do not form one database transaction.
+
+Source organisation: pages hold the screens, components provide shared UI and group views, AuthContext manages sessions, lib contains client helpers, and SQL migrations define backend rules.
+
+Account access. Students register with name, department, email and password. Supabase manages sign-in, sessions, sign-out and the email confirmation flow; a signup trigger creates the student profile from registration metadata. Protected routes require a session. Forgotten-password requests send a recovery link, with dedicated handling for invalid or expired redirects.
+
+Certificate collection. A record includes title, issuer, issue date, category, an optional description and its uploaded PDF or image. Categories belong to the student and can be reused. Records appear as books; opening one shows the document and its details. Students can download the file or delete the record.
+
+Personal settings update the first name, last name and department, with department suggestions and a refresh action. A unique, copyable eight-digit Student ID identifies the student in invitations; the internal account key remains a UUID. Contact settings add or remove multiple phone numbers. Security settings update the password with confirmation and visibility controls.
+
+Email and phone numbers remain private in organisation member portfolios. Passwords are handled through Supabase Auth rather than stored in the application's student table.
+
+The project form records a title, description, start and end dates, a destination link, a cover photo and an attached deliverable. Students can add several technology-role pairs to explain both the tools used and their contribution. The current form requires a cover, a deliverable and an HTTP or HTTPS destination.
+
+Project actions. Students open the destination, view or download the deliverable through a signed URL, expand project details, edit the destination link and delete a project. Deletion cascades to its technology rows; the frontend also requests deletion of the associated files.
+
+Deep teal surfaces, peach actions, lavender accents and Georgia headings give the application a quiet academic character. Books and real project covers make records recognisable. On smaller screens, navigation and forms reflow, and the certificate reader switches from a spread to separate pages. Labels, keyboard focus, loading messages and empty states support everyday use.
+
+Students register a college, university or company through a three-step form: type, details, then review. It collects official contact and website details, an optional logo and the relevant institution or company information. Organisation profiles can be viewed and updated by authorised managers.
+
+Students join through an invite code, a name search or an accepted in-app invitation. Search results include member counts and verification status, and duplicate names remain separate results. Owners and administrators invite existing accounts by email or Student ID, cancel invitations and rotate join codes. Joining shares the member's name, department, full portfolio and files with fellow members; personal email and phone numbers stay private.
+
+Groups. Managers create named groups with descriptions, assign or reassign a Group Head, invite existing organisation members and delete groups. Members can also self-join, accept or decline invitations, choose their own certificates and projects to display, update that selection or leave. A Group Head must be reassigned before leaving or being removed. Selecting a roster name opens that person's group work; selecting your own name opens the checklist.
+
+Group selection curates the group view; it does not narrow the full portfolio access already granted to the parent organisation. Deleting an organisation removes the shared space and memberships, while personal portfolio records remain.
+
+Verification separates domain ownership from institutional or company identity. An organisation is marked verified when domain ownership is accepted and identity is approved. Other overall states are unverified, pending, rejected and suspended.
+
+An owner or administrator generates a token, adds the supplied DNS TXT record and requests a check. Edge Functions authenticate the manager, normalise the exact domain and compare the DNS result with the stored token hash. Attempts have expiry and status fields. Duplicate claims and parent/subdomain relationships are checked; proving a subdomain does not establish ownership of its parent.
+
+For identity review, a manager submits an official document or supporting webpage, registration reference and notes. A manual fallback supports organisations that cannot complete the normal domain route. The status screen shows domain attempts, identity requests and review feedback so managers can follow up or resubmit.
+
+Platform administrators use a separate allow-list and review dashboard. They filter the queue, inspect evidence through signed links, add review notes and approve, reject, suspend, reinstate or revoke a domain claim. Direct approval can create a manual review record and accept domain ownership where the administrator chooses that route. Organisation ownership alone does not grant these powers.
+
+The badge represents Student Vault's organisation review. It does not independently verify each certificate, project claim or university enrolment.
+
+Seventeen application tables support the current features. TECHNOLOGY is retained as an unused archive; technology names now live in USES. The diagrams show selected attributes.
+
+Figure 8. Portfolio ER model. Labels show one-to-many relationships; a parent can have zero child rows. PK = primary key, FK = foreign key, UQ = unique key.
+
+The composite certificate category FK includes student_id, so the category must belong to the certificate owner. Project duration is derived from dates rather than stored.
+
+Figure 9. Organisation and group ER model. Connectors show principal relationships; composite ownership links and cross-page references are detailed below.
+
+Membership and invitations. ORGANISATION stores its identity, owner, invite code and verification summary. ORGANISATION_MEMBER and ORGANISATION_INVITATION use (organisation_id, student_id) as their keys; invitations are separate from active membership. Owner and inviter fields reference STUDENT.
+
+Groups and selected work. ORGANISATION_GROUP uses a UUID. ORGANISATION_GROUP_MEMBER and ORGANISATION_GROUP_INVITATION are keyed by (group_id, student_id). Selected certificates and projects are keyed by (group_id, certificate_id) and (group_id, project_id). Composite FKs include student_id to reference the group membership and original item, so students can select only their own work.
+
+A group member must already belong to that organisation: (group_id, organisation_id) references the group, and (organisation_id, student_id) references organisation membership. The same parent checks apply to group invitations; invited_by separately references STUDENT. A partial unique index allows at most one Group Head per group.
+
+Figure 10. Verification ER model. AUTH USERS is Supabase-managed. The student UUID is mapped to the authenticated user by application logic and the signup trigger; STUDENT has no declared FK to auth.users.
+
+The core portfolio follows 3NF principles: phone numbers and technology-role pairs occupy separate rows, category identity is scoped to the student, and item details depend on their own keys. Junction tables resolve many-to-many student/organisation and student/group membership. Names are stored as first and last name, and project duration is calculated.
+
+Some repetition is deliberate: organisation_id enables composite parent-membership checks, while organisation status fields summarise verification history and are maintained by backend functions. These choices mean not every table is strictly 3NF.
+
+Integrity rules. Primary and unique keys reject duplicate membership, selected-item and technology rows. CHECK constraints restrict roles, status values, description lengths and project end dates. The student code is unique, eight digits and immutable; generation uses an advisory transaction lock. Cascades remove dependent relational rows, while category deletion is restricted when certificates still reference it.
+
+Access control. All 18 public tables in the inspected live database have RLS enabled, including the legacy archive. Personal records use owner policies; USES checks the parent project. Organisation, group and verification tables are accessed through authorised RPCs, with direct client table access revoked. Security-definer functions check the caller and use a fixed search path. Platform administrator checks are separate from organisation roles.
+
+Private files. Both storage buckets are private and enforce a 10 MB limit. Storage policies check the bucket, path and owner or shared membership. Document links generally expire after 60 seconds; project covers in the personal view use one-hour links. Previously issued links remain usable until expiry even if membership changes.
+
+SQL examples illustrate the application's read paths. Colon-prefixed values are parameters to bind in a client or SQL tool, not literal UUIDs.
+
+Vite builds the frontend bundle. The browser receives the Supabase project URL and publishable client key through VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY. RLS and RPC permissions remain the data boundary. The base schema and ordered migrations configure tables, triggers, functions and Storage policies; server credentials used by Edge Functions stay outside the browser.
+
+Validation combined live feature checks, a read-only inspection of the applied database schema and the repository's existing tests.
+
+Database regression scripts run in an isolated PGlite database with mocked Auth and Storage schemas. They validate SQL rules and permissions; they are not production load tests or end-to-end tests of DNS and email delivery.
+
+Direct loading of /certificates returned a hosting 404 during inspection, although in-app navigation worked. The deployment needs a single-page application fallback so nested routes and recovery links resolve reliably. Certificate metadata and most project fields also need full edit forms. Saving uploads, records and technology rows involves multiple requests, so stronger rollback and cleanup would reduce partial saves and orphan files.
+
+Student Vault provides one place to maintain academic evidence and present it within organisations and groups. Its main DBMS contribution is the combination of owner-scoped records, composite relationship constraints, checked stored procedures and private file access. The implemented features cover personal collection management, shared portfolio viewing and organisation verification within a consistent interface.
+
+Student Vault source repository: github.com/PrimeKartik/StudentVaultLive application: student-vault-rho.vercel.appPrimary implementation sources: database.sql, migrations/, supabase/functions/, src/ and tests/.Structural reference: JKLU Connect DBMS Project Report, supplied course report.Screenshots and applied schema reviewed on 30 November 2026.
